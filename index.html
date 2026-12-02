@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v16.2</title>
+<title>Tap Tempo Trainer v17.1</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -55,6 +55,7 @@ percebido no canto do olho durante a pratica.
 --warn:#ffaa00;
 --bad:#ff4444;
 --accent:#00ff88;
+--hold:#ffd600;   /* v17.1 — o amarelo do hold */
 }
 
 *{box-sizing:border-box}
@@ -808,6 +809,56 @@ color:#8a8a8a;
 transform:scale(0.95);
 background:#1a1a1a;
 box-shadow:0 0 25px var(--good);
+}
+
+/*
+v17.1 — O HOLD COMO OPÇÃO. Com o hold ligado, o verde do botão vira
+amarelo: o brilho de cada tap fica amarelo e um anel fino por dentro
+mostra o modo mesmo parado. No gesto de 1 s o botão acende na cor
+nova; quando o hold liga o metrônomo, uma onda amarela sai do botão.
+Vem antes do .fora e da .buzina de propósito: eles continuam valendo.
+*/
+#tap.modoHold::before{
+border:2px solid rgba(255,214,0,.5);
+}
+
+#tap.modoHold.active{
+box-shadow:0 0 25px var(--hold);
+}
+
+#tap.holdTroca{
+box-shadow:0 0 36px var(--good), 0 0 0 2px var(--good);
+}
+
+#tap.modoHold.holdTroca{
+box-shadow:0 0 36px var(--hold), 0 0 0 2px var(--hold);
+}
+
+#tap::after{
+content:"";
+position:absolute;
+inset:-3px;
+border-radius:50%;
+border:3px solid var(--hold);
+opacity:0;
+pointer-events:none;
+}
+
+#tap.modoHold.largouHold{
+box-shadow:0 0 34px var(--hold);
+}
+
+#tap.largouHold::after{
+animation:holdOnda .7s ease-out;
+}
+
+@keyframes holdOnda{
+0%{ transform:scale(1); opacity:.95; }
+100%{ transform:scale(1.5); opacity:0; }
+}
+
+@media (prefers-reduced-motion: reduce){
+#tap.largouHold::after{ animation:none; }
 }
 
 /*
@@ -2698,7 +2749,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div class="eyebrow">Conexão Bluetooth</div>
 
 <div class="row linhaOpcao">
-<span>Pedal<small id="btDica">recebe o tap e o reset do pedal</small></span>
+<span>Pedal<small id="btDica">recebe o tap e o reset do pedal (StompBox: no MN; no FR a página só manda)</small></span>
 <button id="btConectar">Conectar</button>
 </div>
 
@@ -4119,6 +4170,9 @@ return Math.abs(iv - med) > limite
 
 }
 
+/* v17.0 — a posição no compasso do último tap: o hold começa dele */
+let ultimaPosNoCompasso = 0
+
 function tap(){
 
 audioCtx.resume()
@@ -4126,6 +4180,7 @@ audioCtx.resume()
 /* v16.0 — no AUTO, a posição deste tap no compasso vem da contagem
    desde a buzina: só a buzina é o tempo 1 */
 const posNoCompasso = autoAtivo() ? autoRegistrarTap() : 0
+ultimaPosNoCompasso = posNoCompasso   // v17.0
 
 /*
 Qualquer pisada cala o metrônomo pela janela de silêncio.
@@ -4201,7 +4256,16 @@ tapTimes.push(now)
 
 lastTap = now
 
-if(tapCount >= 5){
+/*
+v17.0 — o metrônomo NÃO liga mais sozinho no 5º tap. Quem liga é o
+hold, como no pedal: bater e segurar o último tap (holdTelaDisparar).
+Com ele já tocando, do 5º tap de um trecho em diante a pisada segue
+reancorando a grade, como antes.
+
+v17.1 — o hold virou opção (modoHold). Sem ele, liga sozinho no 5º tap,
+como até a v16.4.
+*/
+if(tapCount >= 5 && (!modoHold || metronomeRunning)){
 resyncMetronome(posNoCompasso)
 }
 
@@ -6272,11 +6336,16 @@ sincSairDeFase()   // v12.0 (v14.0: também cancela a espera da largada)
 /* v11.2 — parar também RESETA o pedal (8888 = hold remoto no click
    BT). SÓ se foi a página que largou: com o pedal parado, o 8888
    seria largada. */
-if(btPedalLargadoPelaPagina && btConectado()){
+if(btTapTempoAtivo()){
+/* v16.3 — o ■ para os dois, mesmo que quem largou tenha sido o pé: o
+   "RST" nunca larga, então não precisa saber quem largou */
+btEnviar("RST")
+btPedalLargadoPelaPagina = false
+}else if(btPedalLargadoPelaPagina && btConectado()){
 btEnviar("8888")
 btPedalLargadoPelaPagina = false
 }
-}else if(sincLigada() && btConectado() && pedalNome() === "StompBox"){
+}else if(sincLigada() && btConectado() && pedalNome() === "StompBox" && !(btTapTempoOk && btModoPedal === "FR")){   // v16.4: no FR o pedal não manda a grade, o ▶ não espera por ela
 /*
 v14.0 — COM SINCRONIA, QUEM LARGA É O PEDAL.
 
@@ -7982,6 +8051,21 @@ resetButton.classList.remove("spin","flash","resetFlash")
    PISADA DE PARADA no pedal e derrubaria a referência. O estado é
    lido ANTES do handleTap, que pode ligar o metrônomo. */
 function btTapLocal(){
+/* v16.3 — com o firmware v51.4 e o pedal no MN/FR, toda batida vai pro
+   pedal como "D1", também com o metrônomo tocando: lá ela para o
+   metrônomo e abre a contagem nova, como o pé. A página faz o mesmo: com
+   os dois em fase, para junto e conta esta batida como a primeira. */
+if(btTapTempoAtivo()){
+if(sincTocando || sincAguardandoLargada === true){
+sincSairDeFase()
+if(metronomeRunning) pararMetronomo()
+atualizarBotaoPlay()
+}
+handleTap()
+btEnviar("D1")
+btPedalLargadoPelaPagina = false
+return
+}
 /* v12.0 — tap na tela sai da fase. v14.0 — e cancela a espera do ▶ */
 if(sincTocando || sincAguardandoLargada === true) sincSairDeFase()
 const rodando = metronomeRunning
@@ -7994,19 +8078,203 @@ btPedalLargadoPelaPagina = false
 }
 }
 
+/*
+v16.3 — O HOLD DA TELA (firmware v51.4+, pedal no MN ou no FR).
+
+Bater e SEGURAR o TAP por 0,3 s é o hold do pé. Quem mede é a página: o
+relógio do celular é mais preciso que o Bluetooth, que atrasa cada batida
+enviada de 10 a 50 ms, variando. Ela manda ao pedal a grade pronta,
+"G âncora intervalo": a âncora é a última batida, já no relógio do pedal
+(pelo acerto do PING/PONG), e o intervalo é o do andamento que a página
+mostra. O pedal larga no próximo tempo dessa grade e responde com a grade
+dele ("L"); a página entra em fase.
+
+v16.4 — no FR (firmware v51.5) o pedal só obedece: larga no G, mas não
+responde com a grade. A página manda o G e não espera.
+
+v17.0 — O HOLD É QUEM LIGA O METRÔNOMO DA PÁGINA, com ou sem pedal (na
+tela e nas setas do teclado, o pedal HID). Ela começa na hora, no próximo
+tempo da grade das batidas, como o pedal. Com a StompBox no MN ou no FR,
+manda também o G; no MN a grade dele chega e afina a fase.
+*/
+const HOLD_TELA_MS        = 300
+const HOLD_TELA_ESPERA_MS = 1500
+var holdTelaTimer  = null
+var holdTelaEspera = null
+
+/*
+v17.1 — O HOLD COMO OPÇÃO (modoHold). Sem ele (de fábrica), o metrônomo
+liga sozinho no 5º tap, como até a v16.4; com ele, só pelo hold, como na
+v17.0. Pra trocar: com a página zerada (sem taps e com o metrônomo parado,
+depois do RESET ou ao abrir), segurar o TAP por 1 s. O botão troca o verde
+pelo amarelo (ligado) ou volta ao verde (desligado), e a escolha fica
+guardada. Depois de taps, segurar 1 s não troca nada. A pisada do gesto
+não conta: a página volta a ficar zerada, e o pedal, que recebeu o D1
+dela, recebe um RST. O gesto é só no botão da tela, não nas setas.
+*/
+const HOLD_MODO_MS = 1000
+const CHAVE_HOLD   = "tapTempoTrainer.hold"
+var holdModoTimer   = null
+var holdGestoDoZero = false
+var holdTrocaTimer  = null
+var holdAnimTimer   = null
+let modoHold = lerPrefHold()
+
+function lerPrefHold(){
+try{
+return localStorage.getItem(CHAVE_HOLD) === "1"
+}catch(e){
+return false
+}
+}
+
+function aplicarModoHold(){
+tapButton.classList.toggle("modoHold", modoHold)
+tapButton.title = modoHold
+? "Hold ligado: bata e segure a última pra tocar. Com a página zerada, segure 1 s pra desligar."
+: "Com a página zerada, segure 1 s pra ligar o hold."
+}
+aplicarModoHold()
+
+/* zerada = sem taps e com o metrônomo parado (lida ANTES do tap da pisada) */
+function paginaZerada(){
+return !calibrating && !metronomeRunning && sincAguardandoLargada !== true
+&& tapCount === 0 && lastTap === 0
+}
+
+function holdTelaArmar(zerada){
+holdTelaCancelar()
+if(calibrating) return   // v17.0 — na calibração o TAP é só calibração
+holdGestoDoZero = !!zerada
+/* o hold de 0,3 s: com o modo hold, liga a página; sem ele, só larga o pedal (v16.4) */
+if(modoHold || btTapTempoAtivo()) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
+/* v17.1 — o gesto de 1 s, só com a página zerada */
+if(holdGestoDoZero) holdModoTimer = setTimeout(holdModoAlternar, HOLD_MODO_MS)
+}
+
+function holdTelaCancelar(){
+if(holdTelaTimer !== null){ clearTimeout(holdTelaTimer); holdTelaTimer = null }
+if(holdModoTimer !== null){ clearTimeout(holdModoTimer); holdModoTimer = null }
+}
+
+function holdModoAlternar(){
+holdModoTimer = null
+if(!holdGestoDoZero || calibrating) return
+modoHold = !modoHold
+gravar(CHAVE_HOLD, modoHold ? "1" : "0")
+aplicarModoHold()
+/* a pisada do gesto não conta: zera a página e o pedal, que recebeu o D1 dela */
+reset()
+if(btTapTempoAtivo()) btEnviar("RST")
+tapButton.classList.add("holdTroca")
+if(holdTrocaTimer !== null) clearTimeout(holdTrocaTimer)
+holdTrocaTimer = setTimeout(()=>{ holdTrocaTimer = null; tapButton.classList.remove("holdTroca") }, 450)
+if(navigator.vibrate) navigator.vibrate(modoHold ? [40, 60, 40] : 40)
+}
+
+function holdTelaDisparar(){
+holdTelaTimer = null
+if(calibrating) return
+/* v17.1 — a pisada que começou com a página zerada é o 1º tap (ou o gesto de 1 s): o hold não tem o que largar */
+if(holdGestoDoZero) return
+/* v17.1 — sem o modo hold, o hold só larga o pedal, como na v16.4 */
+if(!modoHold && !btTapTempoAtivo()) return
+if(intervals.length < 2 || !(lastTap > 0)){
+if(btConectado()) btEstado("bata pelo menos 3 vezes e segure a última", "erro")
+return
+}
+const pos = ultimaPosNoCompasso
+if(btTapTempoAtivo()){
+if(sincOffset === null){
+btEstado("acertando o relógio com o pedal — segure de novo daqui a pouco", "erro")
+sincRajada()
+return
+}
+const intervaloUs = Math.round(60000000 / bpmMetronome)
+if(intervaloUs >= 200000 && intervaloUs <= 2000000){
+const ancora = Math.round(lastTap + sincOffset)
+btEnviar("G " + ancora + " " + intervaloUs)
+btPedalLargadoPelaPagina = true
+if(modoHold) iniciarPeloHold(pos)   // v17.0 — com o hold, a página começa junto, na mesma grade
+if(btModoPedal === "FR"){
+/* v16.4 — no FR o pedal não responde à página: não há o que esperar */
+btEstado("largada mandada ao pedal (no FR ele não responde)", "ok")
+return
+}
+btEstado("largando o pedal…", "ok")
+if(holdTelaEspera !== null) clearTimeout(holdTelaEspera)
+holdTelaEspera = setTimeout(()=>{
+holdTelaEspera = null
+btEstado("o pedal não largou — ele está no MN?", "erro")
+}, HOLD_TELA_ESPERA_MS)
+return
+}
+if(!modoHold){
+btEstado("andamento fora da faixa do pedal (30–300 BPM)", "erro")
+return
+}
+/* v17.0 — fora da faixa do pedal: só a página toca */
+btEstado("andamento fora da faixa do pedal (30–300 BPM): só a página toca", "erro")
+}
+iniciarPeloHold(pos)   // v17.0 — sem pedal (ou fora do MN/FR): a página começa sozinha
+}
+
+/*
+v17.0 — liga o metrônomo pelo hold. A âncora é o tap segurado (o
+lastTapAudioTime que o tap() marcou), como no resyncMetronome(); a
+diferença é que aqui já se passaram uns 300 ms: o primeiro clique é o
+próximo tempo dessa grade que ainda dá pra agendar (em andamento rápido,
+pula os que já passaram, como o pedal).
+v17.1 — e a animação: uma onda amarela sai do botão.
+*/
+function iniciarPeloHold(pos){
+pos = pos || 0
+audioCtx.resume()
+garantirAnimacaoPendulo()
+const interval = 60 / bpmMetronome
+cancelScheduled()
+metronomeRunning = true
+const ancora = lastTapAudioTime
+const minimo = audioCtx.currentTime + currentLatency() + SINC_MARGEM_S
+let n = 1
+while(ancora + n * interval < minimo && n < 64) n++
+beatCounter  = pos + n
+nextBeatTime = ancora + n * interval
+estudoDegrauEm = 1
+gridOrigin = {
+time: ancora,
+index: pos,
+interval: interval
+}
+atualizarBotaoPlay()
+holdAnimarLargada()   // v17.1
+}
+
+/* v17.1 — a animação do hold: o brilho e a onda amarela (CSS: #tap.largouHold) */
+function holdAnimarLargada(){
+tapButton.classList.remove("largouHold")
+void tapButton.offsetWidth   // reinicia a animação se ela ainda estiver correndo
+tapButton.classList.add("largouHold")
+if(holdAnimTimer !== null) clearTimeout(holdAnimTimer)
+holdAnimTimer = setTimeout(()=>{ holdAnimTimer = null; tapButton.classList.remove("largouHold") }, 750)
+}
+
 tapButton.addEventListener("pointerdown", (e)=>{
 /* v16.0 — no AUTO, o círculo do meio é a buzina: este tap é o tempo 1 */
 const buzina = autoAtivo() && toqueNaBuzina(e)
 autoBuzinaPendente = buzina
+const zerada = paginaZerada()   // v17.1 — lida antes do tap: o gesto de 1 s só vale com a página zerada
 btTapLocal()
+holdTelaArmar(zerada)   // v16.3 (v17.1: e o gesto de 1 s)
 autoBuzinaPendente = false
 tapButton.classList.toggle("fora", ultimoTapFora)
 tapButton.classList.toggle("buzina", buzina)
 tapButton.classList.add("active")
 })
 
-tapButton.addEventListener("pointerup",   ()=>tapButton.classList.remove("active","fora","buzina"))
-tapButton.addEventListener("pointerleave",()=>tapButton.classList.remove("active","fora","buzina"))
+tapButton.addEventListener("pointerup",   ()=>{ holdTelaCancelar(); tapButton.classList.remove("active","fora","buzina") })
+tapButton.addEventListener("pointerleave",()=>{ holdTelaCancelar(); tapButton.classList.remove("active","fora","buzina") })
+tapButton.addEventListener("pointercancel",()=>holdTelaCancelar())   // v16.3
 
 resetButton.onclick = ()=>{
 
@@ -8019,6 +8287,7 @@ if(consumirGatilhoTela() && !emTelaCheia()){
 entrarTelaCheia().catch(()=>{})
 }
 
+btEnviarReset()    // v16.3 — zera o pedal também
 flashResetButton()
 sincSairDeFase()   // v12.0
 reset()
@@ -8038,15 +8307,22 @@ if(e.key === "ArrowUp" || e.key === "ArrowDown"){
 e.preventDefault()
 btTapLocal()   // v11.1 — mesma regra do botão TAP
 flashTapButton()
+holdTelaArmar()   // v17.0 — segurar a tecla (o pé no pedal HID) é o hold
 }
 
 if(e.key === "ArrowLeft" || e.key === "ArrowRight"){
 e.preventDefault()
+btEnviarReset()    // v16.3
 flashResetButton()
 sincSairDeFase()   // v12.0
 reset()
 }
 
+})
+
+/* v17.0 — soltar a seta cancela o hold */
+document.addEventListener("keyup", function(e){
+if(e.key === "ArrowUp" || e.key === "ArrowDown") holdTelaCancelar()
 })
 
 /* =====================================
@@ -8098,6 +8374,16 @@ var btPedalBpm = null                      // último "BPM=nnn" que o pedal resp
    caso isto fica false e o reset é pelo hold no pedal. */
 var btPedalLargadoPelaPagina = false
 
+/* v16.3 — FIRMWARE v51.4 EM DIANTE: ao conectar, a página se apresenta
+   ("TAPTEMPO") e o pedal confirma ("TAPTEMPO=1"). Daí em diante ele conversa
+   com ela no MN e no FR, em qualquer rota do click (o click BT saiu do
+   firmware), e entende o RESET ("RST") e o hold da tela ("G âncora
+   intervalo"). No SB, no AT e no LOOPER ele ignora a página. Firmware
+   antigo não responde: a página segue como na v16.2 (modo 01 com o click
+   em BT). */
+var btTapTempoOk = false   // o pedal respondeu "TAPTEMPO=1"
+var btModoPedal  = null    // "SB", "MN", "AT" ou "FR": a última linha "Cnn" do pedal
+
 function btConectado(){
 return !!(btRx && btDispositivo && btDispositivo.gatt.connected)
 }
@@ -8125,6 +8411,18 @@ return (btDispositivo && btDispositivo.name) ? btDispositivo.name : ""
 
 function pedalEhTapTempo(){
 return pedalNome() === "TapTempo"
+}
+
+/* v16.3 — o teste único da conversa nova: StompBox v51.4+ no MN ou no FR */
+function btTapTempoAtivo(){
+return btConectado() && btTapTempoOk && (btModoPedal === "MN" || btModoPedal === "FR")
+}
+
+/* v16.3 — o RESET da página zera o pedal também (lá vale o pé segurado 1 s) */
+function btEnviarReset(){
+if(!btTapTempoAtivo()) return
+btEnviar("RST")
+btPedalLargadoPelaPagina = false
 }
 
 function btEnviar(texto){
@@ -8164,8 +8462,13 @@ function btMostrarConectado(){
 /* v12.5 — a dica de "modo 01 com o click em BT" é da StompBox; o
    TapTempo não tem modos: ele publica a grade sozinho, ao fechar a
    frase de taps. */
-if(btPedalBpm){
+if(btTapTempoOk && btModoPedal !== null && btModoPedal !== "MN" && btModoPedal !== "FR"){
+/* v16.3 — fora do MN e do FR o pedal não conversa com a página */
+btEstado("conectado · ponha o pedal no MN ou no FR", "ok")
+}else if(btPedalBpm){
 btEstado("conectado · pedal em " + btPedalBpm + " BPM", "ok")
+}else if(btTapTempoOk){
+btEstado("conectado · pedal no " + (btModoPedal || "MN") + " · bata e segure o TAP pra largar", "ok")
 }else if(pedalEhTapTempo()){
 btEstado("conectado ao TapTempo · pise e pare pra largar", "ok")
 }else{
@@ -8213,7 +8516,24 @@ if(isFinite(t)) sincAoPong(t)
 /* v12.0 — grade do metrônomo do pedal: âncora (ms) e intervalo (µs) */
 const p = linha.split(/\s+/)
 const ancora = Number(p[1]), intervaloUs = Number(p[2])
+/* v16.3 — a resposta ao hold da tela */
+if(holdTelaEspera !== null){ clearTimeout(holdTelaEspera); holdTelaEspera = null; btMostrarConectado() }
 if(isFinite(ancora) && isFinite(intervaloUs)) sincAoGrade(ancora, intervaloUs)
+}else if(linha === "TAPTEMPO=1"){
+/* v16.3 — firmware v51.4+: o pedal conversa com a página no MN e no FR */
+btTapTempoOk = true
+btMostrarConectado()
+}else if(/^C(00|01|10|11)( |$)/.test(linha)){
+/* v16.3 — o modo do pedal (vem no "E?" e a cada troca de modo). Fora do MN
+   e do FR ele não toca o metrônomo nem conversa: a página sai da fase. */
+const m = { "00": "SB", "01": "MN", "10": "AT", "11": "FR" }[linha.slice(1, 3)]
+const antes = btModoPedal
+btModoPedal = m
+if(btTapTempoOk && m !== "MN" && m !== "FR"){
+btPedalLargadoPelaPagina = false
+if(sincTocando || sincAguardandoLargada === true) sincSairDeFase()
+}
+if(antes !== m) btMostrarConectado()
 }else if(linha.startsWith("BPM=")){
 /* v11.1 — andamento da referência, resposta ao Tnnn e ao T+/T- */
 const n = parseInt(linha.slice(4), 10)
@@ -8251,6 +8571,11 @@ sincPingEm = null
    pra fase sozinha — inclusive depois de uma queda.
    v14.1 — vale pros DOIS pedais: o TapTempo v2.4 responde com a grade
    da última frase fechada. O v2.3 ignora o comando, sem efeito nenhum. */
+/* v16.3 — antes do E?, a StompBox ouve quem é: "TAPTEMPO" (o firmware
+   v51.4+ responde "TAPTEMPO=1"; o antigo ignora). Só pra StompBox. */
+btTapTempoOk = false
+btModoPedal  = null
+if(!pedalEhTapTempo()) btEnviar("TAPTEMPO")
 btEnviar("E?")
 
 sincIniciarPings()
@@ -8263,6 +8588,10 @@ sincPararPings()
 sincPingEm = null
 sincSairDeFase()
 btPedalLargadoPelaPagina = false   // v11.2 — sem conexão, não há como saber
+btTapTempoOk = false               // v16.3
+btModoPedal  = null
+holdTelaCancelar()
+if(holdTelaEspera !== null){ clearTimeout(holdTelaEspera); holdTelaEspera = null }
 btConectarBtn.textContent = "Conectar"
 btConectarBtn.classList.remove("on")
 
@@ -8690,7 +9019,8 @@ sincTimerEspera = setTimeout(()=>{
 sincTimerEspera = null
 if(sincAguardandoLargada !== true) return
 sincAguardandoLargada = false
-/* a grade não veio (pedal fora do click BT, ou firmware antigo):
+/* a grade não veio (pedal fora do click BT, ou firmware antigo;
+   v16.3: ou fora do MN/FR, com o firmware v51.4):
    toca só a página, como antes da v14 */
 tocarManual()
 atualizarBotaoPlay()
@@ -10057,8 +10387,196 @@ rítmica para estudo musical e sincronização de tempo.
 Autor: Saulo Henrique Evangelista Fernandes
 Ano: 2026
 
+Desde a v15.0, cada versão traz data e horário de Brasília
+(UTC−3) no título. Até a v16.2 eles foram reconstruídos pelos
+horários dos arquivos, então podem variar alguns minutos.
+
 ========================================================
-CHANGELOG v16.2
+CHANGELOG v17.1 — 02/12/2026 01:06 (Brasília)
+========================================================
+
+O HOLD VIROU OPÇÃO
+• sem o hold (de fábrica), o metrônomo liga sozinho no 5º
+  tap, como até a v16.4. Com o hold, só bater e segurar a
+  última liga, como na v17.0
+• pra trocar: com a página zerada (sem taps e com o
+  metrônomo parado, depois do RESET ou ao abrir), segure o
+  TAP por 1 s. Com o hold, o verde do botão vira amarelo: o
+  brilho dos taps fica amarelo e um anel amarelo fino fica
+  por dentro do botão. Segurar 1 s de novo volta ao verde
+• depois de taps, segurar 1 s não troca nada. Com o hold,
+  segurar depois dos taps liga o metrônomo, como sempre
+• a escolha fica guardada no navegador
+• a pisada do gesto não conta: a página continua zerada e,
+  com a StompBox conversando, ela recebe um RST (desfaz o
+  D1 que a pisada mandou)
+• o gesto é só no botão da tela. Nas setas do teclado (o
+  pedal HID), segurar só faz o hold normal
+
+A ANIMAÇÃO DO HOLD
+• quando o hold liga o metrônomo, o botão acende em
+  amarelo e uma onda amarela sai dele. Com "reduzir
+  movimento" ligado no aparelho, fica só o brilho
+
+POR DENTRO
+• modoHold, guardado em tapTempoTrainer.hold; a página
+  zerada é lida no toque, antes do tap (paginaZerada());
+  holdModoAlternar() faz a troca; holdAnimarLargada() a
+  animação, chamada pela iniciarPeloHold()
+• sem o hold, o tap() volta a ligar no 5º tap e o hold de
+  0,3 s só larga o pedal (no MN e no FR), como na v16.4
+• testado no Chromium (Playwright): 50 conferências (15 do
+  gesto e as 35 da v17.0 com o hold ligado) e 32 com um
+  firmware que não conhece o TAPTEMPO. Com o hold
+  desligado, o teste inteiro da v16.4 passa nela: 24 e 7.
+  Sem erro no console
+• NÃO FOI TESTADO num celular de verdade nem com o pedal
+• sw.js: VERSAO 17.1
+
+========================================================
+CHANGELOG v17.0 — 02/12/2026 00:48 (Brasília)
+========================================================
+
+O METRÔNOMO LIGA PELO HOLD, COMO NO PEDAL
+• o metrônomo não liga mais sozinho no 5º tap. Agora é como
+  no pedal: bata pelo menos 3 vezes e SEGURE a última por
+  0,3 s. Ele entra no tempo seguinte, na grade das suas
+  batidas; em andamento rápido, pula os tempos que já
+  passaram enquanto você segurava
+• vale com ou sem pedal: no botão TAP e nas setas do
+  teclado (o pedal HID). Toques curtos só medem; segurar
+  liga
+• o ▶ continua ligando na hora, no andamento do campo
+• com o metrônomo tocando, bater continua como antes: do 5º
+  tap de um trecho em diante, a batida reajusta a grade
+
+COM A STOMPBOX (firmware v51.5)
+• no MN e no FR o hold liga a página na hora e larga o
+  pedal na mesma grade (G). No MN a grade dele chega e
+  afina a fase; no FR ele não responde e a página segue
+  sozinha
+• batidas sem segurar vão como D1 e não ligam mais a
+  página (até a v16.4 ela ligava no 5º tap, e o pedal não)
+• no SB, no AT e com firmware antigo, o hold liga só a
+  página
+
+O PEDAL HID
+• segurar a seta só funciona se o pedal mandar a tecla
+  apertada enquanto o pé segura. Se ele manda só um toque
+  curto, não dá pra ligar por ele: use o TAP da tela ou o ▶
+
+POR DENTRO
+• tap(): o resyncMetronome() só roda com o metrônomo já
+  tocando; o tap guarda a sua posição no compasso
+• holdTelaArmar() vale sempre (menos na calibração);
+  holdTelaDisparar() liga pela iniciarPeloHold() (nova): a
+  âncora é o tap segurado e o 1º clique é o próximo tempo
+  que ainda dá pra agendar
+• as setas: o keydown arma o hold e o keyup cancela
+• testado no Chromium (Playwright): 35 conferências (9 sem
+  pedal e 26 com uma StompBox de mentira que responde como
+  a v51.5) e 17 com um firmware que não conhece o
+  TAPTEMPO. A mesma bateria contra a v16.4 falha em 6
+  pontos, todos do disparo no 5º tap. Sem erro no console
+• NÃO FOI TESTADO num celular de verdade nem com o pedal
+• sw.js: VERSAO 17.0
+
+========================================================
+CHANGELOG v16.4 — 02/12/2026 00:14 (Brasília)
+========================================================
+
+NO FR O PEDAL SÓ OBEDECE (casada com o firmware v51.5)
+• com o firmware v51.5, no FR o pedal não manda mais nada
+  pra página: nem as pisadas (TAP), nem o reset (RST), nem
+  a grade (L). A página continua mandando pra ele: as
+  batidas na tela (D1), o RESET e o ■ (RST), o ▶ (8888) e o
+  hold da tela (G)
+• no MN nada muda: a conversa segue nos dois sentidos
+
+O HOLD DA TELA E O ▶ NO FR
+• bater e segurar o TAP no FR manda a grade (G) e o pedal
+  larga o ritmo nela, mas não responde. A página não espera
+  mais: diz "largada mandada ao pedal" e não acusa mais "o
+  pedal não largou" depois de 1,5 s
+• o ▶ no FR, com "Tocar em fase" ligado, toca na hora e manda
+  o 8888. Antes ele esperava a grade do pedal até 1,5 s
+• no FR a página não toca em fase com o pedal (precisaria da
+  grade dele); no MN continua igual
+
+POR DENTRO
+• holdTelaDisparar(): no FR manda o G e não arma a espera
+• o ▶ só espera a grade quando o pedal não está no FR
+• a dica do Bluetooth diz que no FR a página só manda
+• testado no Chromium (Playwright) com uma StompBox de mentira
+  que responde como a v51.5 (o G só tem resposta no MN): 24
+  conferências, as 18 da v16.3 e mais 6 do FR (as batidas e
+  o G, a dica, nenhum aviso falso em 1,8 s, sem fase, o ▶ na
+  hora e a volta ao MN), e 7 com um firmware que não responde
+  ao TAPTEMPO. A mesma bateria contra a v16.3 falha nos 3
+  pontos do FR. Sem erro no console
+• NÃO FOI TESTADO com o pedal de verdade
+• sw.js: VERSAO 16.4
+
+========================================================
+CHANGELOG v16.3 — 01/12/2026 18:03 (Brasília)
+========================================================
+
+CONVERSA COM A STOMPBOX NO MN E NO FR (casada com o firmware v51.4)
+• ao conectar, a página se apresenta ("TAPTEMPO") e o pedal
+  confirma ("TAPTEMPO=1"). Daí em diante ele conversa com ela no
+  MN e no FR, em qualquer rota do click: o CLICK BT saiu do
+  firmware. No SB, no AT e no LOOPER o pedal ignora a página
+• a página acompanha o modo do pedal pelas linhas "Cnn" que ele
+  já manda: fora do MN e do FR ela sai da fase e a dica pede
+  "ponha o pedal no MN ou no FR"
+• com firmware antigo (que não responde), tudo segue como na
+  v16.2: modo 01 com o click em BT
+• o "TAPTEMPO" só vai pra StompBox; o TapTempoESP32 segue igual
+
+O HOLD NA TELA
+• bater e SEGURAR o TAP por 0,3 s é o hold do pé: o metrônomo
+  do pedal entra no próximo tempo, na grade das suas batidas
+• quem mede é a página: o relógio do celular é mais preciso que
+  o Bluetooth, que atrasa cada batida enviada de 10 a 50 ms,
+  variando. Ela manda a grade pronta, "G âncora intervalo": a
+  âncora é a última batida, já no relógio do pedal (pelo acerto
+  do PING/PONG), e o intervalo é o do andamento que a página
+  mostra
+• o pedal responde com a grade dele ("L") e a página entra em
+  fase. Se ele não responder em 1,5 s, a dica avisa
+• precisa de pelo menos 3 batidas e do relógio já acertado
+
+BATIDAS NA TELA
+• com o firmware v51.4, toda batida na tela vai pro pedal
+  ("D1"), também com o metrônomo tocando. Como no pé, uma
+  batida com os dois em fase para os dois e abre uma contagem
+  nova
+
+RESET E ■
+• o RESET (o botão e as setas do pedal HID) zera a página E o
+  pedal: manda "RST", que lá vale o pé segurado 1 s. O reset
+  feito no pé continua zerando a página
+• o ■ para os dois, mesmo que quem largou tenha sido o pé
+  (antes ele só mandava o 8888 quando foi a página que largou)
+
+POR DENTRO
+• btTapTempoOk (o pedal respondeu) e btModoPedal (a última linha
+  "Cnn"); btTapTempoAtivo() é o teste único da conversa nova
+• testado no Chromium (Playwright) com uma StompBox de mentira
+  (Web Bluetooth falso) que responde como a v51.4: 18
+  conferências: a apresentação antes do E?, o acerto do
+  relógio, as batidas como D1, o G com o intervalo e a âncora
+  certos, a grade L de volta, o RESET e o ■ mandando RST, a
+  batida em fase parando os dois, o SB sem RST nem G e a volta
+  no FR. Com um firmware que não responde ao TAPTEMPO, 7 (tudo
+  como na v16.2). Sem erro no console
+• o firmware v51.4 foi testado na bancada do PC com os mesmos
+  comandos (o roteiro "tt")
+• NÃO FOI TESTADO com o pedal de verdade
+• sw.js: VERSAO 16.3
+
+========================================================
+CHANGELOG v16.2 — 05/11/2026 10:23 (Brasília)
 ========================================================
 
 SUBDIVISÃO NA PÁGINA
@@ -10089,7 +10607,7 @@ POR DENTRO
 • sw.js: VERSAO 16.2
 
 ========================================================
-CHANGELOG v16.1
+CHANGELOG v16.1 — 02/11/2026 21:05 (Brasília)
 ========================================================
 
 AUTO 1 E AUTO 2
@@ -10156,7 +10674,7 @@ OUTROS
 • sw.js: VERSAO 16.1
 
 ========================================================
-CHANGELOG v16.0
+CHANGELOG v16.0 — 02/11/2026 15:35 (Brasília)
 ========================================================
 
 MODO AUTO DA FÓRMULA DE COMPASSO
@@ -10222,7 +10740,7 @@ OUTROS
 • sw.js: VERSAO 16.0 — o cache da 15.3 é apagado na atualização
 
 ========================================================
-CHANGELOG v15.3
+CHANGELOG v15.3 — 19/10/2026 13:55 (Brasília)
 ========================================================
 
 APLICATIVO NO ANDROID (PWA)
@@ -10250,7 +10768,7 @@ NÃO MUDOU
 • nada da interface nem da lógica; é a v15.2 com outra casca
 
 ========================================================
-CHANGELOG v15.2
+CHANGELOG v15.2 — 16/10/2026 15:17 (Brasília)
 ========================================================
 
 TOQUE EM CINZA, NÃO EM VERDE
@@ -10284,7 +10802,7 @@ DIAL MAIOR E MAIS GROSSO
   o JS do dial lê isso de DIAL_CENTRO
 
 ========================================================
-CHANGELOG v15.1
+CHANGELOG v15.1 — 16/10/2026 14:34 (Brasília)
 ========================================================
 
 AS ALETAS VOLTARAM
@@ -10324,7 +10842,7 @@ POR DENTRO
 • o arquivo da v15.1 saiu com "v15.0" no título e nos créditos
 
 ========================================================
-CHANGELOG v15.0
+CHANGELOG v15.0 — 16/10/2026 14:12 (Brasília)
 ========================================================
 
 SÓ DESIGN — NENHUMA LÓGICA EXISTENTE MUDOU
