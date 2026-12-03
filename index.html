@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v17.1</title>
+<title>Tap Tempo Trainer v17.2</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2869,7 +2869,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 17.1<br>
+Tap Tempo Trainer • Versão 17.2<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -4076,7 +4076,9 @@ function pulsarReset(isAccent, destacado){
 
 if(!visualEnabled) return
 
-const cor = isAccent ? COR_PULSO_FORTE : (destacado ? COR_GRUPO : COR_PULSO_RESET)
+/* v17.2 — no modo hold, batendo antes do hold (metrônomo parado), o verde vira amarelo */
+const corBase = (modoHold && !metronomeRunning) ? corCss("--hold", "#ffd600") : COR_PULSO_RESET
+const cor = isAccent ? COR_PULSO_FORTE : (destacado ? COR_GRUPO : corBase)
 
 resetButton.style.background = cor
 resetButton.style.borderColor = cor
@@ -10390,6 +10392,19 @@ Ano: 2026
 Desde a v15.0, cada versão traz data e horário de Brasília
 (UTC−3) no título. Até a v16.2 eles foram reconstruídos pelos
 horários dos arquivos, então podem variar alguns minutos.
+
+========================================================
+CHANGELOG v17.2 — 03/12/2026 16:19 (Brasília)
+========================================================
+
+O RESET AMARELO NO MODO HOLD
+• com o hold ligado, enquanto você bate antes do hold (o
+  metrônomo parado), o RESET pisca em amarelo em vez de
+  verde. O pulso do acento segue como era
+• o rodapé mostrava "Versão 16.2": agora mostra a versão
+  certa
+• sem teste automático desta vez (pedido do Saulo)
+• sw.js: VERSAO 17.2
 
 ========================================================
 CHANGELOG v17.1 — 02/12/2026 01:06 (Brasília)
