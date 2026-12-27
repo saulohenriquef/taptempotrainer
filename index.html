@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v20.0</title>
+<title>Tap Tempo Trainer v21.0</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2588,6 +2588,83 @@ padding:4px 0 6px;
 
 }
 
+/* =====================================
+v21.0 — ABAS EMBAIXO (como na StompBox Remote) E ATUALIZAR A PÁGINA
+===================================== */
+
+:root{ --menuAlt:58px; }
+
+/* puxar pra baixo não atualiza a página: no meio do estudo, perdia a sessão e derrubava o pedal */
+html, body{ overscroll-behavior-y:none; }
+
+body{ padding-bottom:calc(var(--menuAlt) + env(safe-area-inset-bottom, 0px) + 24px); }
+body.umaPagina{ --menuAlt:0px; }
+body.umaPagina #abas{ display:none; }
+
+.foraDaAba{ display:none !important; }
+
+/* acima do conteúdo; abaixo da barra fixa (30), que abre os painéis de escolha, do palco e das janelas */
+#abas{
+position:fixed;
+left:0;
+right:0;
+bottom:0;
+z-index:25;
+height:calc(var(--menuAlt) + env(safe-area-inset-bottom, 0px));
+padding:0 max(4px, calc((100vw - 620px) / 2)) env(safe-area-inset-bottom, 0px);
+display:grid;
+grid-template-columns:repeat(5, minmax(0, 1fr));
+background:#0b0b0b;
+border-top:1px solid var(--line);
+}
+#abas button{
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:3px;
+margin:0;
+padding:0;
+background:none;
+border:0;
+border-radius:0;
+color:#999;
+font-size:12px;
+line-height:1.1;
+}
+#abas svg{
+width:46px;
+height:28px;
+padding:3px 0;
+border-radius:14px;
+fill:none;
+stroke:currentColor;
+stroke-width:2;
+stroke-linecap:round;
+stroke-linejoin:round;
+}
+#abas button[aria-selected="true"]{ color:#fff; font-weight:700; }
+#abas button[aria-selected="true"] svg{ background:#fff; color:#111; }
+#abas button:focus-visible{ outline-offset:-3px; }
+
+/* no modo cego os painéis somem; sem este aviso, a aba pareceria quebrada */
+#abaCega{ display:none; margin:26px 6px; font-size:14px; line-height:1.5; color:#999; }
+body.cego:not(.umaPagina)[data-aba="analise"] #abaCega,
+body.cego:not(.umaPagina)[data-aba="estudo"] #abaCega,
+body.cego:not(.umaPagina)[data-aba="sessoes"] #abaCega{ display:block; }
+
+#atualizarPagina{ width:100%; margin:8px 0 12px; padding:12px; font-size:15px; }
+#linhaUmaPagina small{ display:block; font-size:11px; color:var(--dim); margin-top:2px; }
+
+/* celular deitado: as abas viram uma linha fina, com o nome ao lado do desenho.
+   Fora da aba Tocar a barra de cima rola junto, senão não sobra tela pro conteúdo */
+@media (max-height:480px){
+:root{ --menuAlt:42px; }
+#abas button{ flex-direction:row; gap:6px; }
+#abas svg{ width:36px; height:26px; }
+body[data-aba]:not([data-aba="tocar"]):not(.umaPagina) #topbar{ position:relative; }
+}
+
 @media (prefers-reduced-motion: reduce){
 #reset.spin{ animation:none; }
 #reset.flash::after{ animation:none; }
@@ -2938,6 +3015,22 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 </div>
 
+<!-- ============ PÁGINA (v21.0) ============ -->
+
+<div class="panel" id="painelPagina">
+<div class="eyebrow">Página</div>
+<button id="atualizarPagina">Atualizar a página</button>
+<div class="row linhaOpcao" id="linhaUmaPagina">
+<span>Tudo numa página só<small>sem as abas, como até a v20.0</small></span>
+<label class="switch">
+<input type="checkbox" id="umaPaginaChk">
+<span class="slider"></span>
+</label>
+</div>
+</div>
+
+<p id="abaCega">Escondido no modo cego. Toque no olho, ao lado do TAP, para mostrar de novo.</p>
+
 <!-- ============ TELA (fica acima da latência) ============ -->
 
 <div class="panel" id="painelTela">
@@ -3209,11 +3302,20 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 20.0<br>
+Tap Tempo Trainer • Versão 21.0<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
 </div>
+
+<!-- v21.0 — as abas: os mesmos painéis de antes, repartidos (a lista está em ABAS, no fim do script) -->
+<nav id="abas" role="tablist" aria-label="Partes da página">
+<button type="button" role="tab" data-ir="tocar" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>Tocar</button>
+<button type="button" role="tab" data-ir="analise" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7.5 4 15 3-7.5h4"/></svg>Análise</button>
+<button type="button" role="tab" data-ir="estudo" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 4h6.8L19 20H5L8.6 4Z"/><path d="M12 15.5 17.5 6.5"/><path d="M6.2 15.5h11.6"/></svg>Estudo</button>
+<button type="button" role="tab" data-ir="sessoes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg>Sessões</button>
+<button type="button" role="tab" data-ir="ajustes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>Ajustes</button>
+</nav>
 
 <script>
 
@@ -9002,6 +9104,7 @@ function btEnviarPin(){ const p = pinGuardado(); if(p) btEnviar("PIN " + p) }
 function btPedirPin(texto){
 btPinBloqueado = true
 btEstado(texto, "erro")
+if(!umaPagina && abaAtual !== "ajustes") irParaAba("ajustes")   // v21.0 — o campo do PIN mora lá
 const c = document.getElementById("pinBT")
 if(c){ try{ c.focus() }catch(e){} }
 }
@@ -11664,6 +11767,89 @@ atualizarBotaoCompasso()   // v16.1
 
 desenharNotas()        // v20.0
 palcoMostrarMusica()
+
+/* =====================================
+ABAS E ATUALIZAR A PÁGINA (v21.0)
+===================================== */
+
+/*
+Os painéis são os mesmos e continuam no mesmo lugar do HTML; a aba
+só diz quais aparecem, pondo .foraDaAba nos das outras. A barra
+fixa (BPM, TAP, RESET) e a faixa de aviso ficam em todas. Trocar de
+aba não mexe no metrônomo, na contagem nem no Bluetooth.
+
+Na StompBox Remote as setas do teclado andam entre as abas. Aqui
+não: as setas são o pedal HID (tap e reset).
+*/
+const ABAS = {
+tocar:   ["atalhos", "pendulum", "visualMetro", "barraCompasso", "telemetry"],
+analise: ["telemetry2", "painelAnalise", "chart"],
+estudo:  ["painelEstudo"],
+sessoes: ["painelNotas", "painelSessoes"],
+ajustes: ["painelTela", "painelBluetooth", "painelLatencia", "painelPagina", "credits"]
+}
+
+const CHAVE_ABA         = "tapTempoTrainer.aba"
+const CHAVE_UMA_PAGINA  = "tapTempoTrainer.umaPagina"
+const botoesAbas        = Array.from(document.querySelectorAll("#abas [data-ir]"))
+const umaPaginaChk      = document.getElementById("umaPaginaChk")
+const atualizarPaginaBt = document.getElementById("atualizarPagina")
+
+let abaAtual  = "tocar"
+let umaPagina = false
+const rolagemDaAba = {}   // cada aba guarda a rolagem dela
+
+function aplicarAbas(){
+document.body.dataset.aba = abaAtual
+document.body.classList.toggle("umaPagina", umaPagina)
+Object.keys(ABAS).forEach(aba => ABAS[aba].forEach(id =>
+document.getElementById(id).classList.toggle("foraDaAba", !umaPagina && aba !== abaAtual)))
+botoesAbas.forEach(b => b.setAttribute("aria-selected", b.dataset.ir === abaAtual ? "true" : "false"))
+umaPaginaChk.checked = umaPagina
+}
+
+function irParaAba(aba){
+
+/* tocar na aba aberta sobe pro começo dela */
+if(aba === abaAtual){
+window.scrollTo(0, 0)
+return
+}
+
+paineisEscolha.forEach(p => p.fechar())
+rolagemDaAba[abaAtual] = window.scrollY
+abaAtual = aba
+try{ localStorage.setItem(CHAVE_ABA, aba) }catch(e){}
+aplicarAbas()
+window.scrollTo(0, rolagemDaAba[aba] || 0)
+
+}
+
+botoesAbas.forEach(b => { b.onclick = ()=> irParaAba(b.dataset.ir) })
+
+umaPaginaChk.onchange = ()=>{
+umaPagina = umaPaginaChk.checked
+try{ localStorage.setItem(CHAVE_UMA_PAGINA, umaPagina ? "1" : "0") }catch(e){}
+aplicarAbas()
+umaPaginaChk.scrollIntoView({ block:"center" })
+umaPaginaChk.blur()   // com o foco num campo, as setas do pedal HID não contam
+}
+
+/* recarregar desconecta o pedal e perde a sessão que não passou pelo RESET: com algo em jogo, pergunta antes */
+atualizarPaginaBt.onclick = ()=>{
+const perde = []
+if(intervals.length > 0 || trechos.length > 0) perde.push("A sessão em andamento não foi salva. Para guardar, cancele e aperte RESET antes.")
+if(btConectado()) perde.push("O Bluetooth desconecta. Depois é só tocar em Conectar.")
+if(perde.length && !confirm("Atualizar a página?\n\n" + perde.join("\n\n"))) return
+location.reload()
+}
+
+try{
+const guardada = localStorage.getItem(CHAVE_ABA)
+if(Object.prototype.hasOwnProperty.call(ABAS, guardada)) abaAtual = guardada
+umaPagina = localStorage.getItem(CHAVE_UMA_PAGINA) === "1"
+}catch(e){}
+aplicarAbas()
 
 /* =====================================
 APLICATIVO (v15.3)
