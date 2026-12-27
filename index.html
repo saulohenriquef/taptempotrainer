@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v21.1</title>
+<title>Tap Tempo Trainer v21.2</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2679,6 +2679,14 @@ text-underline-offset:4px;
 }
 body.abaSemNada #editarAba{ width:100%; padding:13px; background:#222; border:1px solid var(--line); color:#fff; font-size:15px; text-decoration:none; }
 body.umaPagina #editarAba, body.umaPagina #abaTexto{ display:none; }
+/* v21.2 — travadas: somem os títulos das seções e o botão da edição, como na StompBox Remote.
+   Na aba vazia o botão continua: é o único caminho */
+body.abasTravadas:not(.abaSemNada) #editarAba{ display:none; }
+body.abasTravadas .panel > .eyebrow{ display:none; }
+body.abasTravadas #painelPratica #atalhos{ margin-top:0; }
+#linhaTravar{ flex-wrap:nowrap; }
+#linhaTravar > span:first-child{ text-align:left; }
+#linhaTravar small{ display:block; font-size:11px; color:var(--dim); margin-top:2px; text-align:left; }
 
 #abasFundo{
 display:none;
@@ -3090,6 +3098,13 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <button type="button" role="radio" data-modo="normal" aria-checked="false">Normal</button>
 </div>
 </div>
+<div class="row linhaOpcao" id="linhaTravar">
+<span>Travar as abas<small>tela limpa: sem os títulos das seções e sem o botão de mudar as seções</small></span>
+<label class="switch">
+<input type="checkbox" id="travarAbasChk">
+<span class="slider"></span>
+</label>
+</div>
 </div>
 
 <!-- ============ TELA (fica acima da latência) ============ -->
@@ -3393,7 +3408,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 21.1<br>
+Tap Tempo Trainer • Versão 21.2<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -11918,6 +11933,8 @@ const NOMES_ABAS = { pessoal:"Pessoal", tocar:"Tocar", analise:"Análise", estud
 const CHAVE_ABA         = "tapTempoTrainer.aba"
 const CHAVE_UMA_PAGINA  = "tapTempoTrainer.umaPagina"
 const CHAVE_MINHAS_ABAS = "tapTempoTrainer.minhasAbas"
+const CHAVE_TRAVAR      = "tapTempoTrainer.abasTravadas"   // v21.2
+const travarAbasChk     = document.getElementById("travarAbasChk")
 const botoesAbas        = Array.from(document.querySelectorAll("#abas [data-ir]"))
 const botoesModo        = Array.from(document.querySelectorAll("#modoPagina [data-modo]"))
 const atualizarPaginaBt = document.getElementById("atualizarPagina")
@@ -11927,6 +11944,7 @@ const editarAbaBt       = document.getElementById("editarAba")
 
 let abaAtual   = "tocar"
 let umaPagina  = false
+let abasTravadas = false   // v21.2
 let minhasAbas = {}
 const rolagemDaAba = {}   // cada aba guarda a rolagem dela
 
@@ -11964,6 +11982,8 @@ function aplicarAbas(){
 const lista = umaPagina ? SECOES_NORMAL : listaDaAba(abaAtual)
 document.body.dataset.aba = abaAtual
 document.body.classList.toggle("umaPagina", umaPagina)
+document.body.classList.toggle("abasTravadas", abasTravadas)   // v21.2
+travarAbasChk.checked = abasTravadas
 document.body.classList.toggle("abaSemNada", lista.length === 0)
 /* no modo cego só estas duas continuam à vista */
 document.body.classList.toggle("abaSomeNoCego", lista.length > 0 && !lista.includes("atalhos") && !lista.includes("pagina"))
@@ -12014,6 +12034,14 @@ try{ localStorage.setItem(CHAVE_UMA_PAGINA, umaPagina ? "1" : "0") }catch(e){}
 aplicarAbas()
 b.scrollIntoView({ block:"center" })
 } })
+
+/* v21.2 — travar as abas: também tira os títulos das seções, nos dois modos da página */
+travarAbasChk.onchange = ()=>{
+abasTravadas = travarAbasChk.checked
+try{ localStorage.setItem(CHAVE_TRAVAR, abasTravadas ? "1" : "0") }catch(e){}
+aplicarAbas()
+travarAbasChk.blur()   // com o foco num campo, as setas do pedal HID não contam
+}
 
 /* ---------- v21.1 — a janela que muda as seções de uma aba ---------- */
 
@@ -12141,6 +12169,7 @@ try{
 const guardada = localStorage.getItem(CHAVE_ABA)
 if(Object.prototype.hasOwnProperty.call(ABAS, guardada)) abaAtual = guardada
 umaPagina = localStorage.getItem(CHAVE_UMA_PAGINA) === "1"
+abasTravadas = localStorage.getItem(CHAVE_TRAVAR) === "1"   // v21.2
 minhasAbas = abasValidas(JSON.parse(localStorage.getItem(CHAVE_MINHAS_ABAS)))
 }catch(e){}
 aplicarAbas()
