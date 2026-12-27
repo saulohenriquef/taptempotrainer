@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v21.2</title>
+<title>Tap Tempo Trainer v21.3</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -605,9 +605,10 @@ fill:var(--good);
 v19.0 — A TENDÊNCIA NO DIAL. O aro acende a partir da marca do
 alto: pra direita em verde quando você acelera, pra esquerda em
 vermelho quando desacelera (os lados e as cores do painel
-TENDÊNCIA DE ANDAMENTO). O tamanho é o quanto fugiu; a força da
-cor é a certeza. Dentro da margem, um arco cinza e discreto.
-Fica por baixo dos riscos e parado: quem gira são os riscos.
+TENDÊNCIA DE ANDAMENTO). O tamanho é o quanto fugiu.
+v21.3 — as cores são as do painel, nos mesmos BPM, sempre cheias.
+Cinza, só quando a diferença é tão pouca que o painel não acende
+nenhum quadradinho. Fica por baixo dos riscos e parado: quem gira são os riscos.
 */
 .tendArco{
 fill:none;
@@ -616,11 +617,6 @@ stroke-dasharray:0 200;
 opacity:0;
 transition:stroke-dasharray .18s ease-out, opacity .18s ease-out;
 }
-
-#tendDir{ stroke:url(#gradTendDir); }
-#tendEsq{ stroke:url(#gradTendEsq); }
-
-#tendencia.firme .tendArco{ stroke:#8a8a8a; }
 
 /* o trecho fechou (parou de bater): a última leitura fica, apagada */
 #tendencia{ transition:opacity .4s ease; }
@@ -2813,16 +2809,6 @@ em 105,105; TAP raio 75; aro de 80 a 104; roda 210 x 195.
 <stop offset="0" stop-color="#00ff88" stop-opacity=".30"/>
 <stop offset="1" stop-color="#00ff88" stop-opacity="0"/>
 </radialGradient>
-<linearGradient id="gradTendDir" gradientUnits="userSpaceOnUse" x1="119" y1="0" x2="196" y2="0">
-<stop offset="0" stop-color="#00a344"/>
-<stop offset=".5" stop-color="#00e05a"/>
-<stop offset="1" stop-color="#8dff3a"/>
-</linearGradient>
-<linearGradient id="gradTendEsq" gradientUnits="userSpaceOnUse" x1="91" y1="0" x2="14" y2="0">
-<stop offset="0" stop-color="#b80d0d"/>
-<stop offset=".5" stop-color="#f01208"/>
-<stop offset="1" stop-color="#ff5a1f"/>
-</linearGradient>
 <mask id="mascaraDial" maskUnits="userSpaceOnUse" x="0" y="0" width="210" height="210">
 <path d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5" fill="none" stroke="url(#gradDialSome)" stroke-width="22" stroke-linecap="round"/>
 </mask>
@@ -2898,8 +2884,8 @@ em 105,105; TAP raio 75; aro de 80 a 104; roda 210 x 195.
 <path class="anelRelevo" d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5"/>
 <path class="anelToque" d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5"/>
 <g id="tendencia">
-<path id="tendDir" class="tendArco" pathLength="100" d="M 119.39 14.13 A 92 92 0 0 1 195.84 90.45"/>
-<path id="tendEsq" class="tendArco" pathLength="100" d="M 90.61 14.13 A 92 92 0 0 0 14.16 90.45"/>
+<g id="tendDir"><path class="tendArco" pathLength="100" d="M 119.39 14.13 A 92 92 0 0 1 195.84 90.45"/><path class="tendArco" pathLength="100" d="M 119.39 14.13 A 92 92 0 0 1 195.84 90.45"/><path class="tendArco" pathLength="100" d="M 119.39 14.13 A 92 92 0 0 1 195.84 90.45"/></g>
+<g id="tendEsq"><path class="tendArco" pathLength="100" d="M 90.61 14.13 A 92 92 0 0 0 14.16 90.45"/><path class="tendArco" pathLength="100" d="M 90.61 14.13 A 92 92 0 0 0 14.16 90.45"/><path class="tendArco" pathLength="100" d="M 90.61 14.13 A 92 92 0 0 0 14.16 90.45"/></g>
 </g>
 <g mask="url(#mascaraDial)">
 <circle class="dialBrilho" cx="105" cy="13" r="28"/>
@@ -3408,7 +3394,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 21.2<br>
+Tap Tempo Trainer • Versão 21.3<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -5228,17 +5214,38 @@ O TAMANHO não é proporcional: na régua reta, 2 BPM dariam um toco
 de 14 graus, difícil de ver com o celular no chão. O expoente 0,6
 abre o começo da escala (2 BPM ocupam 38% do lado) sem mudar o fim.
 
-A FORÇA DA COR vem da margem: a leitura que mal passou dela acende
-fraca e só fica cheia a 1,8 margem. Batendo
-firme, um tap ou outro passa da margem por acaso: sem isso o aro
-ficaria piscando forte de verde e vermelho à toa.
+v21.3 — A COR é a do painel: os três tons do gSegColor(), trocando
+nos mesmos BPM em que os quadradinhos trocam. Cada lado tem três
+arcos empilhados: o tom do fim por baixo, inteiro, e os outros dois
+por cima, cada um parando onde o tom dele acaba.
+
+O CINZA fica só pra diferença mínima: menos de meio quadradinho
+(0,23 BPM), quando o painel também não acende nada. Até a v21.2 ele
+cobria toda a margem de erro, e a cor nascia fraca.
 */
 const TEND_EXPOENTE = 0.6
-const TEND_FORTE    = 1.8      // em margens
+const TEND_FORTE    = 1.8      // em margens: a tinta do Modo Palco
+const TEND_CINZA    = G_MAX / G_SEGS / 2   // em BPM
+const TEND_FORCA_CINZA = 0.3
 
 const tendenciaEl = document.getElementById("tendencia")
-const tendDirEl   = document.getElementById("tendDir")
-const tendEsqEl   = document.getElementById("tendEsq")
+/* comprimento do arco, de 0 a 100, pra uma diferença em BPM */
+const tendTamanho = bpm => 100 * Math.pow(Math.min(1, bpm / G_MAX), TEND_EXPOENTE)
+
+/* os tons do painel, do fim da escala pro começo: a cor e até onde ela vai */
+const tendLados = [["tendDir", 1], ["tendEsq", -1]].map(([id, lado])=>{
+
+const tons = []
+for(let i = 0; i < G_SEGS; i++){
+const cor = gSegColor(lado, i, G_SEGS)
+if(!tons.length || tons[0].cor !== cor) tons.unshift({ cor: cor })
+tons[0].ate = tendTamanho((i + 1) * G_MAX / G_SEGS)
+}
+
+const arcos = [...document.getElementById(id).children]
+return { lado: lado, tons: tons, arcos: arcos }
+
+})
 
 function desenharTendenciaDial(d){
 
@@ -5246,19 +5253,21 @@ palcoTendencia(d)   // v20.0
 
 const tem   = (d !== null && isFinite(d.delta))
 const abs   = tem ? Math.abs(d.delta) : 0
-const firme = tem && abs <= d.banda
+const firme = tem && abs < TEND_CINZA
 
-const tamanho = 100 * Math.pow(Math.min(1, abs / G_MAX), TEND_EXPOENTE)
-const certeza = tem ? Math.min(1, Math.max(0, (abs / d.banda - 1) / (TEND_FORTE - 1))) : 0
-const forca   = !tem ? 0 : (firme ? 0.3 : 0.4 + 0.5 * certeza)
+const tamanho = tendTamanho(abs)
 
 tendenciaEl.classList.remove("parada")
-tendenciaEl.classList.toggle("firme", firme)
 
-;[[tendDirEl, 1], [tendEsqEl, -1]].forEach(([arco, lado])=>{
+tendLados.forEach(({ lado, tons, arcos })=>{
 const aceso = tem && d.delta * lado > 0
-arco.style.strokeDasharray = (aceso ? tamanho.toFixed(1) : "0") + " 200"
-arco.style.opacity = aceso ? forca.toFixed(2) : "0"
+arcos.forEach((arco, i)=>{
+/* no cinza basta um arco: três translúcidos empilhados escureceriam a ponta */
+const mostra = aceso && !(firme && i > 0)
+arco.style.stroke = firme ? "#8a8a8a" : tons[i].cor
+arco.style.strokeDasharray = (mostra ? Math.min(tamanho, tons[i].ate).toFixed(1) : "0") + " 200"
+arco.style.opacity = mostra ? (firme ? TEND_FORCA_CINZA : 1) : "0"
+})
 })
 
 }
