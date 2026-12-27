@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v18.0</title>
+<title>Tap Tempo Trainer v19.0</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -599,6 +599,38 @@ stroke:var(--good);
 /* a marca verde fica parada no alto; os riscos passam por ela */
 .dialMarca{
 fill:var(--good);
+}
+
+/*
+v19.0 — A TENDÊNCIA NO DIAL. O aro acende a partir da marca do
+alto: pra direita em verde quando você acelera, pra esquerda em
+vermelho quando desacelera (os lados e as cores do painel
+TENDÊNCIA DE ANDAMENTO). O tamanho é o quanto fugiu; a força da
+cor é a certeza. Dentro da margem, um arco cinza e discreto.
+Fica por baixo dos riscos e parado: quem gira são os riscos.
+*/
+.tendArco{
+fill:none;
+stroke-width:22;
+stroke-dasharray:0 200;
+opacity:0;
+transition:stroke-dasharray .18s ease-out, opacity .18s ease-out;
+}
+
+#tendDir{ stroke:url(#gradTendDir); }
+#tendEsq{ stroke:url(#gradTendEsq); }
+
+#tendencia.firme .tendArco{ stroke:#8a8a8a; }
+
+/* o trecho fechou (parou de bater): a última leitura fica, apagada */
+#tendencia{ transition:opacity .4s ease; }
+#tendencia.parada{ opacity:.35; }
+
+/* no modo cego, nada de resposta na tela */
+body.cego #tendencia{ display:none; }
+
+@media (prefers-reduced-motion: reduce){
+#tendencia, .tendArco{ transition:none; }
 }
 
 .dialBrilho{
@@ -2423,6 +2455,16 @@ em 105,105; TAP raio 75; aro de 80 a 104; roda 210 x 195.
 <stop offset="0" stop-color="#00ff88" stop-opacity=".30"/>
 <stop offset="1" stop-color="#00ff88" stop-opacity="0"/>
 </radialGradient>
+<linearGradient id="gradTendDir" gradientUnits="userSpaceOnUse" x1="119" y1="0" x2="196" y2="0">
+<stop offset="0" stop-color="#00a344"/>
+<stop offset=".5" stop-color="#00e05a"/>
+<stop offset="1" stop-color="#8dff3a"/>
+</linearGradient>
+<linearGradient id="gradTendEsq" gradientUnits="userSpaceOnUse" x1="91" y1="0" x2="14" y2="0">
+<stop offset="0" stop-color="#b80d0d"/>
+<stop offset=".5" stop-color="#f01208"/>
+<stop offset="1" stop-color="#ff5a1f"/>
+</linearGradient>
 <mask id="mascaraDial" maskUnits="userSpaceOnUse" x="0" y="0" width="210" height="210">
 <path d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5" fill="none" stroke="url(#gradDialSome)" stroke-width="22" stroke-linecap="round"/>
 </mask>
@@ -2497,6 +2539,10 @@ em 105,105; TAP raio 75; aro de 80 a 104; roda 210 x 195.
 <path class="anelMiolo" d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5"/>
 <path class="anelRelevo" d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5"/>
 <path class="anelToque" d="M 14.15 90.5 A 92 92 0 0 1 195.85 90.5"/>
+<g id="tendencia">
+<path id="tendDir" class="tendArco" pathLength="100" d="M 119.39 14.13 A 92 92 0 0 1 195.84 90.45"/>
+<path id="tendEsq" class="tendArco" pathLength="100" d="M 90.61 14.13 A 92 92 0 0 0 14.16 90.45"/>
+</g>
 <g mask="url(#mascaraDial)">
 <circle class="dialBrilho" cx="105" cy="13" r="28"/>
 <g id="dialGiro"></g>
@@ -2876,7 +2922,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 18.0<br>
+Tap Tempo Trainer • Versão 19.0<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -4636,7 +4682,50 @@ let gBanda = 0
 let gPeakPos = 0, gPeakPosAt = 0
 let gPeakNeg = 0, gPeakNegAt = 0
 
+/*
+v19.0 — a mesma leitura, no aro em volta do TAP, que fica sempre
+na tela. Mesma conta e mesmo fundo de escala do medidor.
+
+O TAMANHO não é proporcional: na régua reta, 2 BPM dariam um toco
+de 14 graus, difícil de ver com o celular no chão. O expoente 0,6
+abre o começo da escala (2 BPM ocupam 38% do lado) sem mudar o fim.
+
+A FORÇA DA COR vem da margem: a leitura que mal passou dela acende
+fraca e só fica cheia a 1,8 margem. Batendo
+firme, um tap ou outro passa da margem por acaso: sem isso o aro
+ficaria piscando forte de verde e vermelho à toa.
+*/
+const TEND_EXPOENTE = 0.6
+const TEND_FORTE    = 1.8      // em margens
+
+const tendenciaEl = document.getElementById("tendencia")
+const tendDirEl   = document.getElementById("tendDir")
+const tendEsqEl   = document.getElementById("tendEsq")
+
+function desenharTendenciaDial(d){
+
+const tem   = (d !== null && isFinite(d.delta))
+const abs   = tem ? Math.abs(d.delta) : 0
+const firme = tem && abs <= d.banda
+
+const tamanho = 100 * Math.pow(Math.min(1, abs / G_MAX), TEND_EXPOENTE)
+const certeza = tem ? Math.min(1, Math.max(0, (abs / d.banda - 1) / (TEND_FORTE - 1))) : 0
+const forca   = !tem ? 0 : (firme ? 0.3 : 0.4 + 0.5 * certeza)
+
+tendenciaEl.classList.remove("parada")
+tendenciaEl.classList.toggle("firme", firme)
+
+;[[tendDirEl, 1], [tendEsqEl, -1]].forEach(([arco, lado])=>{
+const aceso = tem && d.delta * lado > 0
+arco.style.strokeDasharray = (aceso ? tamanho.toFixed(1) : "0") + " 200"
+arco.style.opacity = aceso ? forca.toFixed(2) : "0"
+})
+
+}
+
 function updateGMeter(d){
+
+desenharTendenciaDial(d)
 
 if(d === null || !isFinite(d.delta)){
 gDrift = null
@@ -4864,6 +4953,8 @@ sigma: stdDev(bpms)
 })
 
 trechoFechado = true
+
+tendenciaEl.classList.add("parada")   // v19.0 — parou de bater: a tendência no dial apaga um pouco
 
 atualizarListaTrechos()
 updateSegBar()
@@ -6354,7 +6445,7 @@ btPedalLargadoPelaPagina = false
 btEnviar("8888")
 btPedalLargadoPelaPagina = false
 }
-}else if(sincLigada() && btConectado() && pedalNome() === "StompBox" && !(btTapTempoOk && btModoPedal === "FR")){   // v16.4: no FR o pedal não manda a grade, o ▶ não espera por ela
+}else if(sincLigada() && btConectado() && pedalTemMetronomo() && !(btTapTempoOk && btModoPedal === "FR")){   // v16.4: no FR o pedal não manda a grade, o ▶ não espera por ela
 /*
 v14.0 — COM SINCRONIA, QUEM LARGA É O PEDAL.
 
@@ -8431,6 +8522,15 @@ function pedalEhTapTempo(){
 return pedalNome() === "TapTempo"
 }
 
+/*
+v18.1 — O PEDAL TEM METRÔNOMO PRÓPRIO? A StompBox sempre; o TapTempo, da v4.0
+em diante, que se apresenta com "TAPTEMPO=1" na resposta ao "E?". O TapTempo
+até a v3.1 não manda essa linha: pra ele tudo segue como na v18.0.
+*/
+function pedalTemMetronomo(){
+return pedalNome() === "StompBox" || (pedalEhTapTempo() && btTapTempoOk)
+}
+
 /* v16.3 — o teste único da conversa nova: StompBox v51.4+ no MN ou no FR */
 function btTapTempoAtivo(){
 return btConectado() && btTapTempoOk && (btModoPedal === "MN" || btModoPedal === "FR")
@@ -8485,6 +8585,9 @@ if(btTapTempoOk && btModoPedal !== null && btModoPedal !== "MN" && btModoPedal !
 btEstado("conectado · ponha o pedal no MN ou no FR", "ok")
 }else if(btPedalBpm){
 btEstado("conectado · pedal em " + btPedalBpm + " BPM" + (btTextoRitmosFR() ? " · FR" + btTextoRitmosFR() : ""), "ok")   // v17.4: no FR, os ritmos
+}else if(btTapTempoOk && pedalEhTapTempo()){
+/* v18.1 — o TapTempo v4.0 não tem modos */
+btEstado("conectado ao TapTempo · bata e segure a última pra largar", "ok")
 }else if(btTapTempoOk){
 btEstado("conectado · pedal no " + (btModoPedal || "MN") + btTextoRitmosFR() + " · bata e segure o TAP pra largar", "ok")   // v17.4: no FR, os ritmos
 }else if(pedalEhTapTempo()){
@@ -9107,7 +9210,7 @@ como antes. Fora de fase — ou com o TapTempo — é o mesmo da v13.
 */
 function passoBpmBt(direcao){
 const cmd = direcao > 0 ? "T+" : "T-"
-if(sincTocando && btConectado() && pedalNome() === "StompBox"){
+if(sincTocando && btConectado() && pedalTemMetronomo()){   // v18.1: era só a StompBox
 btEnviar(cmd)
 if(sincTimerTroca !== null) clearTimeout(sincTimerTroca)
 sincTrocaDirecao = direcao
