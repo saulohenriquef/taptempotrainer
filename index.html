@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v19.0</title>
+<title>Tap Tempo Trainer v20.0</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2270,6 +2270,215 @@ body.cego #painelEstudo{
 display:none;
 }
 
+/* =====================================
+v20.0 — ATALHOS, FAIXA, COMPASSOS MUDOS, NOTA E MODO PALCO
+===================================== */
+
+#atalhos{
+display:flex;
+gap:8px;
+margin-top:8px;
+}
+#atalhos button{
+flex:1;
+margin:0;
+padding:10px 8px;
+font-size:14px;
+}
+
+/* a faixa logo abaixo da barra fixa: o estado dos compassos mudos ou a nota da sessão */
+#faixaAviso{
+margin-top:8px;
+padding:9px 10px;
+background:var(--panel);
+border:1px solid var(--line);
+border-radius:10px;
+font-size:15px;
+line-height:1.4;
+font-variant-numeric:tabular-nums;
+}
+#faixaAviso[hidden]{ display:none; }
+#faixaAviso b{ font-size:19px; }
+#faixaAviso small{ display:block; font-size:12px; color:#aaa; }
+
+.fugaAdianta{ color:#00e05a; }
+.fugaAtrasa{ color:#ff5a4d; }
+.fugaCerta{ color:#fff; }
+
+/* no mudo a tela também cala: pêndulo, células e tendência dariam o tempo de graça */
+body.mudo #pendulum,
+body.mudo #visualMetro,
+body.mudo #barraCompasso,
+body.mudo #telemetry,
+body.mudo #painelAnalise,
+body.mudo #chart{ visibility:hidden; }
+body.mudo #tendencia{ display:none; }
+
+#mudosCampos{ display:none; margin-top:6px; }
+#painelEstudo.mudosLigado #mudosCampos{ display:block; }
+#linhaMudos{ margin-top:10px; padding-top:10px; border-top:1px solid var(--line); }
+#linhaMudos small, #trocaPeDica{ display:block; font-size:11px; color:var(--dim); margin-top:2px; }
+#mudosStatus{ margin-top:10px; font-size:13px; color:#aaa; font-variant-numeric:tabular-nums; }
+
+#notasGrafico{ position:relative; }
+#notasGrafico svg{ display:block; width:100%; height:auto; touch-action:pan-y; }
+#notasLeitura{ min-height:18px; margin-top:4px; font-size:13px; color:#ccc; font-variant-numeric:tabular-nums; }
+
+body.cego #atalhos #mudosAtalho,
+body.cego #faixaAviso,
+body.cego #painelNotas{ display:none; }
+
+/* ---------- MODO PALCO ---------- */
+/* acima da página (30/40), abaixo das janelas do repertório (100) */
+#palco{
+position:fixed;
+inset:0;
+z-index:90;
+display:flex;
+flex-direction:column;
+background:#000;
+padding:max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+overflow:hidden;
+}
+#palco[hidden]{ display:none; }
+#palco > *{ position:relative; }
+#palco button{ margin:0; }
+
+#palco #palcoTinta{
+position:absolute;
+inset:0;
+opacity:0;
+transition:opacity .25s ease-out, background-color .25s ease-out;
+pointer-events:none;
+}
+body.mudo #palcoTinta{ opacity:0 !important; }
+
+#palcoTopo{
+display:flex;
+align-items:center;
+gap:8px;
+}
+#palcoTopo > button{
+flex:0 0 58px;
+height:58px;
+font-size:30px;
+line-height:1;
+padding:0;
+background:rgba(34,34,34,.85);
+}
+#palco #palcoFechar{ flex-basis:46px; font-size:24px; color:#aaa; }
+#palco #palcoMusica{
+flex:1 1 auto;
+min-width:0;
+height:auto;
+min-height:58px;
+padding:4px;
+background:none;
+border-color:transparent;
+}
+#palcoNome{
+display:-webkit-box;
+-webkit-box-orient:vertical;
+-webkit-line-clamp:2;
+overflow:hidden;
+font-size:clamp(20px, 6vmin, 40px);
+font-weight:bold;
+line-height:1.15;
+}
+#palcoDetalhe{ display:block; margin-top:3px; font-size:13px; color:#aaa; }
+
+#palcoMeio{
+flex:1 1 auto;
+min-height:0;
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:min(4vh, 26px);
+}
+#palcoBpm{
+font-size:min(44vw, 34vh);
+font-weight:bold;
+line-height:.9;
+letter-spacing:-.01em;
+font-variant-numeric:tabular-nums;
+}
+#palcoBpm.longo{ font-size:min(31vw, 34vh); }
+#palcoBpm.armado{ color:#8a8a8a; }
+#palcoTempos{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:min(2.5vw, 14px);
+width:100%;
+}
+.palcoTempo{
+display:flex;
+align-items:center;
+justify-content:center;
+width:min(20vw, 17vh);
+height:min(20vw, 17vh);
+border-radius:16px;
+background:#161616;
+border:2px solid #333;
+color:#777;
+font-size:min(12vw, 10vh);
+font-weight:bold;
+}
+#palcoTempos.muitos .palcoTempo{
+width:min(13vw, 13vh);
+height:min(13vw, 13vh);
+font-size:min(7vw, 7vh);
+border-radius:11px;
+}
+.palcoTempo.aceso{ background:#fff; border-color:#fff; color:#000; }
+.palcoTempo.aceso.forte{ background:var(--pulso-acento); border-color:var(--pulso-acento); }
+#palcoAviso{
+min-height:46px;
+font-size:clamp(16px, 4.6vmin, 26px);
+line-height:1.3;
+font-variant-numeric:tabular-nums;
+}
+#palcoAviso small{ display:block; font-size:.72em; color:#bbb; }
+
+#palcoBase{
+display:grid;
+grid-template-columns:1fr 2fr 1fr;
+gap:10px;
+}
+#palcoBase button{
+height:min(24vh, 118px);
+min-height:64px;
+font-size:18px;
+font-weight:bold;
+border-radius:16px;
+background:rgba(34,34,34,.9);
+}
+#palco #palcoTap{
+font-size:34px;
+color:#000;
+background:var(--good);
+border-color:var(--good);
+touch-action:none;
+}
+#palco #palcoTap.active{ background:#fff; }
+#palco #palcoPlay{ font-size:32px; }
+
+@media (orientation:landscape) and (max-height:520px){
+#palcoMeio{ display:grid; grid-template-columns:auto auto; align-content:center; justify-content:center; justify-items:center; gap:8px 3vw; }
+#palcoNome{ -webkit-line-clamp:1; }
+#palcoBpm{ font-size:min(22vw, 36vh); }
+#palcoBpm.longo{ font-size:min(16vw, 36vh); }
+#palcoTopo > button, #palco #palcoMusica{ height:48px; min-height:48px; }
+#palcoTempos{ width:auto; max-width:48vw; gap:1.2vw; }
+.palcoTempo{ width:min(10vw, 22vh); height:min(10vw, 22vh); font-size:min(6vw, 13vh); }
+#palcoTempos.muitos .palcoTempo{ width:min(6vw, 14vh); height:min(6vw, 14vh); font-size:min(3.6vw, 8vh); }
+#palcoAviso{ grid-column:1 / -1; min-height:0; width:100%; font-size:15px; }
+#palcoAviso br, #palcoAviso small{ display:inline; }
+#palcoAviso small::before{ content:" · "; }
+#palcoBase button{ height:19vh; min-height:52px; }
+}
+
 #credits{
 margin-top:20px;
 font-size:11px;
@@ -2643,6 +2852,13 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 <!-- fim da barra fixa -->
 
+<!-- v20.0 — atalhos e a faixa de aviso, logo abaixo da barra fixa -->
+<div id="atalhos">
+<button id="palcoAbrir">Modo Palco</button>
+<button id="mudosAtalho" aria-pressed="false">Compassos mudos</button>
+</div>
+<div id="faixaAviso" role="status" hidden></div>
+
 <!-- pêndulo com a largura toda; a fórmula é desenhada dentro -->
 <canvas id="pendulum" width="600" height="190"></canvas>
 
@@ -2691,6 +2907,16 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <canvas id="chart" width="600" height="200"></canvas>
+
+<!-- v20.0 — a nota da sessão e a evolução por dia -->
+<div class="panel" id="painelNotas">
+<div class="eyebrow">Nota por dia</div>
+<div id="notasGrafico"></div>
+<div id="notasLeitura" role="status"></div>
+<div class="row" style="margin-top:6px">
+<button id="limparNotas">Limpar notas</button>
+</div>
+</div>
 
 <div class="panel" id="painelSessoes">
 <div class="eyebrow">Sessões</div>
@@ -2787,6 +3013,33 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div id="estudoStatus"></div>
 
 </div>
+
+<!-- v20.0 — compassos mudos -->
+<div class="row linhaOpcao" id="linhaMudos">
+<span>Compassos mudos<small>toca, cala e mostra o quanto você fugiu</small></span>
+<label class="switch">
+<input type="checkbox" id="mudosChk">
+<span class="slider"></span>
+</label>
+</div>
+
+<div id="mudosCampos">
+<div class="row linhaOpcao">
+<span>Toca</span>
+<span class="campoMs">
+<input type="number" id="mudosTocaCampo" min="1" max="16" step="1" value="2">
+<span class="sufixo">compassos</span>
+</span>
+</div>
+<div class="row linhaOpcao">
+<span>Cala</span>
+<span class="campoMs">
+<input type="number" id="mudosCalaCampo" min="1" max="16" step="1" value="2">
+<span class="sufixo">compassos</span>
+</span>
+</div>
+<div id="mudosStatus"></div>
+</div>
 </div>
 
 <!-- ============ CONEXÃO BLUETOOTH (StompBox) ============ -->
@@ -2804,6 +3057,15 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <span>PIN do Bluetooth<small id="pinDica">StompBox v53 ou mais nova · fica só neste celular</small></span>
 <input type="password" id="pinBT" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="····" style="max-width:5.5em">
 <button id="pinSalvar">Salvar</button>
+</div>
+
+<!-- v20.0 — trocar de música pelo pé -->
+<div class="row linhaOpcao" id="linhaTrocaPe">
+<span>Trocar de música pelo pé<small id="trocaPeDica"></small></span>
+<label class="switch">
+<input type="checkbox" id="trocaPeChk" checked>
+<span class="slider"></span>
+</label>
 </div>
 
 <!-- v12.0 — sincronia de fase com o pedal -->
@@ -2852,6 +3114,31 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <div id="calStatus"></div>
 <div id="calResult"></div>
+</div>
+
+<!-- ============ MODO PALCO (v20.0) ============ -->
+
+<div id="palco" role="dialog" aria-label="Modo Palco" hidden>
+<div id="palcoTinta"></div>
+
+<div id="palcoTopo">
+<button id="palcoAnt" title="Música anterior" aria-label="Música anterior">&#8249;</button>
+<button id="palcoMusica" title="Abrir o repertório"><span id="palcoNome"></span><span id="palcoDetalhe"></span></button>
+<button id="palcoProx" title="Próxima música" aria-label="Próxima música">&#8250;</button>
+<button id="palcoFechar" title="Sair do Modo Palco" aria-label="Sair do Modo Palco">&times;</button>
+</div>
+
+<div id="palcoMeio">
+<div id="palcoBpm">---</div>
+<div id="palcoTempos" aria-hidden="true"></div>
+<div id="palcoAviso"></div>
+</div>
+
+<div id="palcoBase">
+<button id="palcoReset">RESET</button>
+<button id="palcoTap">TAP</button>
+<button id="palcoPlay" title="Tocar">&#9654;</button>
+</div>
 </div>
 
 <!-- ============ REPERTÓRIO ============ -->
@@ -2922,7 +3209,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 19.0<br>
+Tap Tempo Trainer • Versão 20.0<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -3066,6 +3353,39 @@ declaracao "let" mais abaixo no arquivo deixaria a variavel
 numa zona morta se a ordem de execucao mudasse um dia.
 */
 let estudoAtivo = false
+
+/*
+v20.0 — estado das novidades. Aqui em cima porque o agendador e o
+tap() consultam; as funções ficam na seção v20.0, no fim.
+*/
+let mudosAtivo   = false     // o interruptor dos compassos mudos
+let mudosToca    = 2         // compassos com som
+let mudosCala    = 2         // compassos calados
+let mudosBase    = 0         // beatCounter em que o ciclo começa
+let mudosPorC    = 4         // tempos por compasso em uso
+let mudosBatidas = []        // {idx, t}: a grade de verdade, no relógio do áudio
+let mudosTaps    = []        // {idx, desvio (s), onde}
+let mudosDesvio  = 0         // o desvio do último tap aceito
+let mudosFora    = 0         // taps seguidos que não casam com a grade
+let mudosAvaliado = -1       // último ciclo já avaliado
+let mudosFugas   = []        // as fugas da sessão, em ms (+ atrasou, − adiantou)
+let mudosUltimo  = null      // a última avaliação
+let mudosCalado  = false     // agora é compasso mudo (tela e som)
+let mudosBpmRef  = 0
+
+let ivNota       = []        // os intervalos que valem pra nota
+
+let trechoAnterior = null    // o trecho que o tap mais recente encerrou (ver o reset)
+
+let palcoAberto  = false
+let palcoTend    = null      // a última tendência, pra tinta do palco
+let musicaAtual  = null      // chave da música do repertório em uso
+
+/* a troca de música pelo pé */
+var armadaPeloPe    = false  // a próxima pisada larga a música armada (pedal sem metrônomo)
+var pedalMandaProx  = false  // o pedal sabe mandar "PROX" (TapTempo v3.2 e v4.1)
+var peUltimoRst     = 0
+var peTapsDesdeRst  = 0
 
 /* em qual beatCounter comecou o degrau atual */
 let estudoDegrauEm = 0
@@ -3502,11 +3822,12 @@ O clique é sempre agendado; o que muda é o ganho. Durante a
 janela de silêncio ele sai inaudível, só para a via de áudio
 não entrar em repouso.
 */
-clickSound(nextBeatTime, tipoClique, mudo || foraDaContagem)
+const calado = mudosAtivo && mudosAgendar(beatCounter, nextBeatTime)   // v20.0
+clickSound(nextBeatTime, tipoClique, mudo || foraDaContagem || calado)
 
 /* subdivisões audíveis dentro do tempo */
 for(let s = 1; s < subdivision; s++){
-clickSound(nextBeatTime + interval * (s / subdivision), "sub", mudo)
+clickSound(nextBeatTime + interval * (s / subdivision), "sub", mudo || calado)
 }
 
 beatCounter++
@@ -3579,6 +3900,7 @@ return "setInterval"
 
 const timerAgendador = iniciarTimerAgendador(()=>{
 if(metronomeRunning){ schedule() }
+mudosAcompanhar()   // v20.0
 if(calibrating){ scheduleCalibration() }
 pruneNodes()
 }, 5)
@@ -3635,6 +3957,9 @@ time: lastTapAudioTime,
 index: pos,
 interval: interval
 }
+
+/* v20.0 — nos compassos mudos o ciclo começa aqui, e o click não espera os 2 tempos de silêncio */
+if(mudosAtivo){ mudosZerar(0); lastTapAudioTime = -999 }
 
 }
 
@@ -4158,7 +4483,7 @@ instante em que o som volta.
 */
 function onVisualBeat(absoluteBeat){
 
-if(!visualEnabled) return
+if(!visualEnabled || mudosCalado) return   // v20.0 — no mudo a tela também cala
 
 const interval = gridOrigin.interval
 
@@ -4230,6 +4555,9 @@ let ultimaPosNoCompasso = 0
 
 function tap(){
 
+/* v20.0 — nos compassos mudos o tap só mede: não cala o click nem mexe na grade */
+if(mudosRodando()){ tapNosMudos(); return }
+
 audioCtx.resume()
 
 /* v16.0 — no AUTO, a posição deste tap no compasso vem da contagem
@@ -4300,6 +4628,7 @@ navigator.vibrate(25)
 }
 
 intervals.push(interval)
+ivNota.push(interval)   // v20.0
 tapTimes.push(now)
 taps.push(60000 / interval)
 
@@ -4704,6 +5033,8 @@ const tendEsqEl   = document.getElementById("tendEsq")
 
 function desenharTendenciaDial(d){
 
+palcoTendencia(d)   // v20.0
+
 const tem   = (d !== null && isFinite(d.delta))
 const abs   = tem ? Math.abs(d.delta) : 0
 const firme = tem && abs <= d.banda
@@ -4949,11 +5280,13 @@ const bpms = intervals.map(i => 60000 / i)
 trechos.push({
 bpm: 60000 / average(intervals),
 n: intervals.length,
-sigma: stdDev(bpms)
+sigma: stdDev(bpms),
+nota: calcularNota(ivNota)   // v20.0
 })
 
 trechoFechado = true
 
+palcoTendencia(null)   // v20.0
 tendenciaEl.classList.add("parada")   // v19.0 — parou de bater: a tendência no dial apaga um pouco
 
 atualizarListaTrechos()
@@ -4979,9 +5312,11 @@ fecharTrecho()
 /* o primeiro tap depois do fechamento abre um trecho novo */
 function abrirNovoTrecho(){
 
+if(trechoFechado) trechoAnterior = { intervals: intervals, ivNota: ivNota, tapTimes: tapTimes }   // v20.0
 trechoFechado = false
 
 intervals = []
+ivNota    = []   // v20.0
 taps      = []
 tapTimes  = []
 tapCount  = 0
@@ -5090,9 +5425,14 @@ function update(){
 
 const avgInterval = average(intervals)
 
-bpmReal = 60000 / avgInterval
+/* v20.0 — nos compassos mudos quem manda no andamento é o metrônomo, e o
+   visor mostra o dele: o BPM medido entregaria a fuga antes da hora */
+const soMede = mudosRodando()
+if(!soMede) bpmReal = 60000 / avgInterval
 
-if(roundEnabled){
+if(soMede){
+mostrarBpm(bpmMetronome.toFixed(2), null)
+}else if(roundEnabled){
 bpmMetronome = Math.round(bpmReal)
 mostrarBpm(bpmReal.toFixed(2), String(bpmMetronome))
 }else{
@@ -5106,7 +5446,7 @@ arredondado, para as setas partirem do andamento real.
 Não mexe enquanto o campo está em edição, para não
 brigar com a digitação.
 */
-if(document.activeElement !== bpmInput){
+if(!soMede && document.activeElement !== bpmInput){
 bpmInput.value = sanearBpm(bpmReal)
 }
 
@@ -5606,10 +5946,15 @@ const nomeTxt = v.nome
 ? " <span style='color:#f0f0f0'>" + escaparHtml(v.nome) + "</span>"
 : ""
 
+/* v20.0 — a nota e a fuga, nas sessões que têm */
+const notaTxt = (typeof v.nota === "number" ? " · nota " + v.nota : "")
++ (Array.isArray(v.fugas) && v.fugas.length ? " · fuga média " + Math.round(average(v.fugas.map(x => Math.abs(Number(x) || 0)))) + " ms" : "")
+
 return index + ")" + nomeTxt + " → " + v.bpm.toFixed(1) + " BPM "
 + "<span style='color:" + color + "'>±" + v.std.toFixed(1) + " ms · ±"
 + sBpm.toFixed(2) + " BPM</span>"
 + "<span style='color:#777'>" + driftTxt + "</span>"
++ "<span style='color:#ccc'>" + notaTxt + "</span>"
 + trechosTxt
 
 }).reverse().join("<br>")
@@ -5783,6 +6128,8 @@ linha += confiavel
 : "   tendência: sem tendência clara"
 }
 
+if(typeof v.nota === "number") linha += "   nota: " + v.nota   // v20.0
+
 if(v.date){
 linha += "   (" + new Date(v.date).toLocaleString("pt-BR") + ")"
 }
@@ -5821,6 +6168,19 @@ RESET
 
 function reset(){
 
+/*
+v20.0 — resetar pelo pé é PISAR e segurar, e essa pisada, vinda depois de
+uma pausa, já tinha aberto um trecho novo, vazio: a sessão inteira se
+perdia sem ser gravada. Com o trecho novo vazio, vale o que ela fechou.
+*/
+if(intervals.length === 0 && trechoAnterior !== null && trechos.length > 0){
+intervals = trechoAnterior.intervals
+ivNota    = trechoAnterior.ivNota
+tapTimes  = trechoAnterior.tapTimes
+trechoFechado = true
+}
+trechoAnterior = null
+
 /* grava a sessão antes de limpar */
 if(intervals.length > 0){
 
@@ -5833,6 +6193,7 @@ fechar sozinho.
 */
 fecharTrecho()
 
+const notaSessao = notaDaSessao()   // v20.0
 const avgInterval = average(intervals)
 const drift = computeDrift()
 
@@ -5860,11 +6221,14 @@ drift: (drift === null ? null : drift.slope),
 driftSe: (drift === null ? null : drift.se),
 trechos: trechos.map(t => ({ bpm: t.bpm, n: t.n, sigma: t.sigma })),
 nome: nomeSessao,
+nota: notaSessao ? notaSessao.nota : null,   // v20.0
+fugas: mudosFugas.slice(),                   // v20.0
 date: Date.now()
 })
 
 saveSessions()
 updateSessionHistory()
+mostrarNota(notaSessao, mudosFugas)   // v20.0
 
 }
 
@@ -5915,6 +6279,7 @@ gridOrigin = { time:0, index:0, interval:0 }
 
 taps      = []
 intervals = []
+ivNota    = []   // v20.0
 tapTimes  = []
 lastTap   = 0
 tapCount  = 0
@@ -5926,6 +6291,8 @@ updateGMeter(null)
 
 /* o RESET é o único que apaga os trechos */
 trechos = []
+mudosFugas = []        // v20.0
+armadaPeloPe = false   // v20.0
 trechoFechado = false
 
 /* v16.0 — a contagem da buzina recomeça; a fórmula escolhida fica */
@@ -6052,6 +6419,7 @@ de saída.
 */
 beatCounter = 0
 nextBeatTime = audioCtx.currentTime + currentLatency()
+if(mudosAtivo) mudosZerar(0)   // v20.0
 
 /*
 A grade visual nasce no MESMO instante da grade sonora.
@@ -6430,6 +6798,9 @@ bpmStop.classList.toggle("on", tocando)
 
 bpmStop.onclick = ()=>{
 
+armadaPeloPe = false   // v20.0
+tirarNotaDaFaixa()
+
 if(metronomeRunning || sincAguardandoLargada === true){
 if(metronomeRunning) pararMetronomo()
 sincSairDeFase()   // v12.0 (v14.0: também cancela a espera da largada)
@@ -6445,6 +6816,10 @@ btPedalLargadoPelaPagina = false
 btEnviar("8888")
 btPedalLargadoPelaPagina = false
 }
+}else if(mudosAtivo){
+/* v20.0 — compassos mudos: só a página toca, o pedal não larga junto */
+mudosSoltarPedal()
+tocarManual()
 }else if(sincLigada() && btConectado() && pedalTemMetronomo() && !(btTapTempoOk && btModoPedal === "FR")){   // v16.4: no FR o pedal não manda a grade, o ▶ não espera por ela
 /*
 v14.0 — COM SINCRONIA, QUEM LARGA É O PEDAL.
@@ -7677,7 +8052,8 @@ app: "Tap Tempo Trainer",
 formato: 2,
 data: new Date().toISOString(),
 sessoes: sessionHistory,
-repertorio: repertorio
+repertorio: repertorio,
+notasDia: notasDia   // v20.0
 }
 
 const blob = new Blob([JSON.stringify(pacote)], {type:"application/json"})
@@ -7778,6 +8154,18 @@ partes.push(repertorioNovo.length + " música(s)")
 if(sessoesNovas){
 saveSessions()
 updateSessionHistory()
+}
+
+/* v20.0 — as notas por dia. Juntando, o dia que existe dos dois lados fica
+   com o que tem mais batidas: somar contaria o mesmo dia duas vezes */
+if(pacote.notasDia){
+const vindas = normalizarNotas(pacote.notasDia)
+if(!somar) notasDia = vindas
+else Object.keys(vindas).forEach(k =>{
+if(!notasDia[k] || vindas[k].n > notasDia[k].n) notasDia[k] = vindas[k]
+})
+salvarNotas()
+desenharNotas()
 }
 
 if(repertorioNovo){
@@ -8151,6 +8539,9 @@ resetButton.classList.remove("spin","flash","resetFlash")
    PISADA DE PARADA no pedal e derrubaria a referência. O estado é
    lido ANTES do handleTap, que pode ligar o metrônomo. */
 function btTapLocal(){
+armadaPeloPe = false   // v20.0 — o tap na tela é contagem nova, não largada
+tirarNotaDaFaixa()
+if(mudosRodando()){ handleTap(); return }   // v20.0 — o pedal fica de fora do exercício
 /* v16.3 — com o firmware v51.4 e o pedal no MN/FR, toda batida vai pro
    pedal como "D1", também com o metrônomo tocando: lá ela para o
    metrônomo e abre a contagem nova, como o pé. A página faz o mesmo: com
@@ -8245,6 +8636,7 @@ return !calibrating && !metronomeRunning && sincAguardandoLargada !== true
 function holdTelaArmar(zerada){
 holdTelaCancelar()
 if(calibrating) return   // v17.0 — na calibração o TAP é só calibração
+if(mudosRodando()) return   // v20.0
 holdGestoDoZero = !!zerada
 /* o hold de 0,3 s: com o modo hold, liga a página; sem ele, só larga o pedal (v16.4) */
 if(modoHold || btTapTempoAtivo()) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
@@ -8278,13 +8670,13 @@ if(calibrating) return
 /* v17.1 — a pisada que começou com a página zerada é o 1º tap (ou o gesto de 1 s): o hold não tem o que largar */
 if(holdGestoDoZero) return
 /* v17.1 — sem o modo hold, o hold só larga o pedal, como na v16.4 */
-if(!modoHold && !btTapTempoAtivo()) return
+if(!modoHold && (mudosAtivo || !btTapTempoAtivo())) return   // v20.0: nos compassos mudos o hold não larga o pedal
 if(intervals.length < 2 || !(lastTap > 0)){
 if(btConectado()) btEstado("bata pelo menos 3 vezes e segure a última", "erro")
 return
 }
 const pos = ultimaPosNoCompasso
-if(btTapTempoAtivo()){
+if(btTapTempoAtivo() && !mudosAtivo){
 if(sincOffset === null){
 btEstado("acertando o relógio com o pedal — segure de novo daqui a pouco", "erro")
 sincRajada()
@@ -8346,6 +8738,8 @@ time: ancora,
 index: pos,
 interval: interval
 }
+/* v20.0 — nos compassos mudos o ciclo começa aqui, e o click não espera os 2 tempos de silêncio */
+if(mudosAtivo){ mudosZerar(0); lastTapAudioTime = -999 }
 atualizarBotaoPlay()
 holdAnimarLargada()   // v17.1
 }
@@ -8636,6 +9030,17 @@ if(!btPinBloqueado) btPedirPin(pinGuardado() ? "o pedal pediu o PIN de novo — 
    largado ele, isso deixou de valer: com o pedal parado, o 8888 do ■
    seria LARGADA, e ele voltaria a tocar sozinho no andamento antigo. */
 btPedalLargadoPelaPagina = false
+peTapsDesdeRst++   // v20.0
+tirarNotaDaFaixa()
+/* v20.0 — a música foi trocada pelo pé e o pedal não tem metrônomo: esta
+   pisada é a largada, e não a 1ª de uma contagem */
+if(armadaPeloPe && !metronomeRunning && !calibrating){
+armadaPeloPe = false
+iniciarManual()
+atualizarBotaoPlay()
+flashTapButton()
+continue
+}
 /* v12.0 — tap com a página em fase: o pedal acabou de PARAR pra
    abrir um trecho novo (v30.3). A página para junto e o tap conta
    como o primeiro da contagem nova, igual no pedal.
@@ -8652,6 +9057,18 @@ btPedalLargadoPelaPagina = false   // v11.2
 sincSairDeFase()                   // v12.0
 flashResetButton()
 reset()
+if(peRstDuplo()) musicaPeloPe()    // v20.0
+}else if(linha === "PROX"){
+/* v20.0 — TapTempo v3.2/v4.1: segurou 2 s */
+pedalMandaProx = true
+trocaPeMostrar()
+sincSairDeFase()
+musicaPeloPe()
+}else if(linha.startsWith("VER=")){
+/* v20.0 — só pra saber qual gesto ensinar: o "PROX" existe na v3.2 e da v4.1 em diante */
+const v = parseFloat(linha.slice(4))
+pedalMandaProx = pedalEhTapTempo() && (v >= 4.1 || (v >= 3.2 && v < 4))
+trocaPeMostrar()
 }else if(linha.startsWith("PONG ")){
 /* v12.0 — carimbo do relógio do pedal, resposta ao PING */
 const t = Number(linha.slice(5))
@@ -8729,6 +9146,11 @@ btModoPedal  = null
 btRitmoFR    = [null, null]   // v17.4
 if(!pedalEhTapTempo()){ btEnviarPin(); btEnviar("TAPTEMPO") }   // v17.3: o PIN antes de tudo (StompBox v53)
 btEnviar("E?")
+/* v20.0 — a versão do pedal de um botão (a v3.0 e as mais antigas não respondem) */
+pedalMandaProx = false
+peUltimoRst = 0
+trocaPeMostrar()
+if(pedalEhTapTempo()) btEnviar("VER?")
 
 sincIniciarPings()
 sincMostrar()
@@ -9063,6 +9485,7 @@ sincGrade = { ancora: ancora, intervaloMs: intervaloUs / 1000 }
 if(sincTimerEspera !== null){ clearTimeout(sincTimerEspera); sincTimerEspera = null }
 if(sincTimerTroca  !== null){ clearTimeout(sincTimerTroca);  sincTimerTroca  = null }
 if(!sincLigada()) return
+if(mudosAtivo) return   // v20.0 — nos compassos mudos a página não entra na grade do pedal
 if(sincOffset === null){
 /* relógio ainda não acertado: acerta primeiro, entra depois */
 sincLargadaPendente = true
@@ -9728,6 +10151,9 @@ preparar, não dar partida.
 */
 function aplicarMusica(m){
 
+musicaAtual = chaveDaMusica(m)   // v20.0
+armadaPeloPe = false
+
 definirBpm(sanearBpm(m.bpm))
 
 /* v11.1 — a música escolhida arma o mesmo andamento no pedal */
@@ -9750,6 +10176,7 @@ voltava para a anterior.
 salvarPrefs()
 
 fecharRepertorio()
+palcoMostrarMusica()   // v20.0
 
 }
 
@@ -9826,6 +10253,7 @@ gerenciarFundo.classList.add("aberto")
 }
 
 function fecharGerenciar(){
+palcoMostrarMusica()   // v20.0
 gerenciarFundo.classList.remove("aberto")
 }
 
@@ -10363,6 +10791,717 @@ atualizarStatusEstudo()
 aplicarEstudoSalvo()
 
 /* =====================================
+COMPASSOS MUDOS (v20.0)
+===================================== */
+
+/*
+O click toca N compassos e cala M. Você segue batendo o TAP; quando o
+som volta, a página diz quanto você fugiu.
+
+NESTE EXERCÍCIO A GRADE NÃO SE MEXE. Fora dele, bater o TAP com o
+metrônomo tocando cala o click por 2 tempos e, do 5º tap em diante,
+reancora a grade na pisada. Aqui isso estragaria a medida: o tap só é
+comparado com a grade.
+
+COMO A FUGA É MEDIDA. Todo tap chega com um atraso fixo (a tela, o
+Bluetooth, o fone) e cada pessoa bate um pouco antes ou depois do
+click. Por isso a conta não é contra o click puro: é contra o SEU jeito
+de bater com o som tocando (a mediana dos taps nos compassos com som).
+A fuga é o desvio dos 3 últimos taps do trecho calado menos esse valor.
+*/
+const CHAVE_MUDOS     = "tapTempoTrainer.mudos.v1"
+const MUDOS_MIN_TAPS  = 3        // de cada lado, pra ter o que comparar
+const MUDOS_CERTO_MS  = 15       // até aqui é o tremor da própria mão
+const MUDOS_ACEITA    = 0.3      // fração do tempo: mais longe que isso é outra figura
+
+const mudosChk       = document.getElementById("mudosChk")
+const mudosAtalho    = document.getElementById("mudosAtalho")
+const mudosTocaCampo = document.getElementById("mudosTocaCampo")
+const mudosCalaCampo = document.getElementById("mudosCalaCampo")
+const mudosStatus    = document.getElementById("mudosStatus")
+const faixaAviso     = document.getElementById("faixaAviso")
+
+ligarSelecaoAutomatica(mudosTocaCampo)
+ligarSelecaoAutomatica(mudosCalaCampo)
+
+function mudosRodando(){ return mudosAtivo && metronomeRunning }
+
+/* onde o tempo idx cai no ciclo */
+function mudosOnde(idx){
+const n = idx - mudosBase
+if(n < 0) return { ciclo: 0, compasso: 0, tempo: 0, mudo: false }
+const compasso = Math.floor(n / mudosPorC)
+const total = mudosToca + mudosCala
+const noCiclo = compasso % total
+return {
+ciclo: Math.floor(compasso / total),
+compasso: noCiclo,
+tempo: n - Math.floor(compasso / total) * total * mudosPorC,   // tempo dentro do ciclo
+mudo: noCiclo >= mudosToca
+}
+}
+
+/* a cada partida do metrônomo (ou mudança no exercício): mede do zero */
+function mudosZerar(base){
+mudosPorC     = temposPorCompassoEstudo()
+mudosBase     = base
+mudosBatidas  = []
+mudosTaps     = []
+mudosDesvio   = 0
+mudosFora     = 0
+mudosAvaliado = -1
+mudosUltimo   = null
+mudosBpmRef   = bpmMetronome
+}
+
+/* chamada pelo agendador a cada tempo; devolve se ele sai calado */
+function mudosAgendar(idx, t){
+if(temposPorCompassoEstudo() !== mudosPorC){
+/* a fórmula mudou no meio: o ciclo recomeça no próximo tempo 1 */
+const porC = temposPorCompassoEstudo()
+mudosZerar(Math.ceil(idx / porC) * porC)
+}
+mudosBatidas.push({ idx: idx, t: t })
+if(mudosBatidas.length > 200) mudosBatidas.shift()
+return mudosOnde(idx).mudo
+}
+
+/*
+A hora do tap no relógio do áudio. O currentTime anda em degraus (de 3 a
+20 ms, conforme o aparelho): ler ele direto no toque somaria esse erro a
+cada tap. A diferença entre os dois relógios é quase fixa, então vale a
+MAIOR lida nos últimos segundos, que é a leitura logo depois de um degrau.
+*/
+let mudosRelogio = { ctx: null, atual: -Infinity, anterior: -Infinity, desde: 0 }
+
+function mudosLerRelogio(){
+const p = performance.now()
+const r = mudosRelogio
+if(r.ctx !== audioCtx) mudosRelogio = { ctx: audioCtx, atual: -Infinity, anterior: -Infinity, desde: p }
+else if(p - r.desde > 2000){ r.anterior = r.atual; r.atual = -Infinity; r.desde = p }
+const d = audioCtx.currentTime - p / 1000
+if(d > mudosRelogio.atual) mudosRelogio.atual = d
+}
+
+function mudosAgora(){
+mudosLerRelogio()
+return performance.now() / 1000 + Math.max(mudosRelogio.atual, mudosRelogio.anterior)
+}
+
+function mudosBatidaPerto(t){
+let melhor = { idx: beatCounter, t: nextBeatTime }
+for(const b of mudosBatidas) if(Math.abs(b.t - t) < Math.abs(melhor.t - t)) melhor = b
+return melhor
+}
+
+function mudosRegistrarTap(){
+const agora = mudosAgora()
+const I = 60 / bpmMetronome
+/* o desvio anterior entra na busca: quem foi se afastando aos poucos
+   continua casado com o tempo certo, mesmo já longe dele */
+let b = mudosBatidaPerto(agora - mudosDesvio)
+let desvio = agora - b.t
+if(Math.abs(desvio - mudosDesvio) > MUDOS_ACEITA * I){
+mudosFora++
+if(mudosFora < 3) return
+b = mudosBatidaPerto(agora)       // três seguidos fora: ele se acertou em outro lugar
+desvio = agora - b.t
+}
+mudosFora = 0
+mudosDesvio = desvio
+
+const o = mudosOnde(b.idx)
+let onde = o.mudo ? "mudo" : "som"
+let ciclo = o.ciclo
+if(!o.mudo && o.ciclo > 0){
+/* o tempo em que o som volta ainda foi batido no escuro; os 2 seguintes
+   são a correção, e não contam pra lado nenhum */
+if(o.tempo === 0){ onde = "mudo"; ciclo = o.ciclo - 1 }
+else if(o.tempo <= 2) onde = "volta"
+}
+mudosTaps.push({ idx: b.idx, desvio: desvio, onde: onde, ciclo: ciclo })
+if(mudosTaps.length > 400) mudosTaps.shift()
+}
+
+function mudosAvaliar(ciclo){
+const som  = mudosTaps.filter(x => x.onde === "som").slice(-32)
+const mudo = mudosTaps.filter(x => x.onde === "mudo" && x.ciclo === ciclo)
+if(som.length < MUDOS_MIN_TAPS || mudo.length < MUDOS_MIN_TAPS){
+mudosUltimo = { faltou: som.length < MUDOS_MIN_TAPS ? "som" : "mudo" }
+return
+}
+const fim   = mudo.slice(-3)
+const fuga  = average(fim.map(x => x.desvio)) - mediana(som.map(x => x.desvio))   // s
+const inicio = mudosBase + ((ciclo * (mudosToca + mudosCala)) + mudosToca) * mudosPorC - 1
+const tempos = Math.max(1, average(fim.map(x => x.idx)) - inicio)
+const I = 60 / bpmMetronome
+mudosUltimo = { ms: Math.round(fuga * 1000), bpm: 60 / (I + fuga / tempos) }
+mudosFugas.push(mudosUltimo.ms)
+if(mudosFugas.length > 200) mudosFugas.shift()
+}
+
+function mudosTextoFuga(u){
+if(!u) return ""
+if(u.faltou) return u.faltou === "som"
+? "<small>bata o TAP também com o click tocando</small>"
+: "<small>siga batendo o TAP nos compassos mudos</small>"
+const abs = Math.abs(u.ms)
+if(abs <= MUDOS_CERTO_MS) return "<b class='fugaCerta'>no tempo</b> (" + abs + " ms)"
+return (u.ms > 0
+? "<b class='fugaAtrasa'>atrasou " + abs + " ms</b>"
+: "<b class='fugaAdianta'>adiantou " + abs + " ms</b>")
++ "<small>no mudo você tocou a " + u.bpm.toFixed(1).replace(".", ",") + " BPM</small>"
+}
+
+function mudosTextoSerie(){
+if(mudosFugas.length < 2) return ""
+const media = average(mudosFugas.map(Math.abs))
+return "<small>últimas: " + mudosFugas.slice(-5).map(v => (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v)).join(" · ")
++ " ms · fuga média " + Math.round(media) + " ms</small>"
+}
+
+/* roda no relógio do agendador; só escreve na tela quando algo muda */
+let mudosTextoAntes = ""
+
+function mudosAcompanhar(){
+let texto = ""
+let calado = false
+
+if(mudosRodando()){
+mudosLerRelogio()
+const agora = audioCtx.currentTime
+const I = 60 / bpmMetronome
+let atual = null
+for(let i = mudosBatidas.length - 1; i >= 0; i--){
+if(mudosBatidas[i].t <= agora){ atual = mudosBatidas[i]; break }
+}
+if(atual){
+const o = mudosOnde(atual.idx)
+calado = o.mudo
+/* a volta do som: espera um pedaço do tempo, pro tap dele entrar na conta */
+if(o.ciclo > 0 && o.ciclo - 1 > mudosAvaliado
+&& (o.tempo > 0 || agora - atual.t > 0.35 * I)){
+mudosAvaliado = o.ciclo - 1
+mudosAvaliar(o.ciclo - 1)
+}
+texto = calado
+? "<b>MUDO</b> · siga batendo"
+: "Com som · compasso " + (o.compasso + 1) + " de " + mudosToca
++ (mudosUltimo ? "<br>" + mudosTextoFuga(mudosUltimo) + mudosTextoSerie() : "")
+}
+}else if(mudosAtivo){
+texto = "Compassos mudos: toca " + mudosToca + ", cala " + mudosCala
++ "<small>aperte ▶ e bata o TAP junto, sem parar no mudo</small>"
++ mudosTextoSerie()
+}
+
+if(calado !== mudosCalado){
+mudosCalado = calado
+document.body.classList.toggle("mudo", calado)
+if(calado) apagarPulso()
+}
+if(texto !== mudosTextoAntes && !notaNaFaixa){
+mudosTextoAntes = texto
+if(mudosAtivo) avisar(texto)
+}
+}
+
+/* o tap com o exercício rodando: mede e analisa, sem tocar na grade */
+function tapNosMudos(){
+
+audioCtx.resume()
+if(trechoFechado) abrirNovoTrecho()
+
+const now = performance.now()
+tapCount++
+mudosRegistrarTap()
+
+if(lastTap !== 0){
+const interval = now - lastTap
+if(interval > 2000 || interval < 120){ lastTap = now; return }
+intervals.push(interval)
+/* o BPM progressivo pode subir no meio: a nota olha o intervalo em
+   relação ao andamento da hora, senão acompanhar a subida perderia pontos */
+ivNota.push(mudosBpmRef > 0 ? interval * bpmMetronome / mudosBpmRef : interval)
+tapTimes.push(now)
+taps.push(60000 / interval)
+update()
+}else{
+tapTimes.push(now)
+}
+lastTap = now
+
+}
+
+/* a página toca sozinha neste exercício: o click do pedal não sabe calar */
+function mudosSoltarPedal(){
+if(sincTocando || sincAguardandoLargada === true) sincSairDeFase()
+if(btTapTempoAtivo()) btEnviar("RST")
+btPedalLargadoPelaPagina = false
+}
+
+function mudosLerCampos(){
+const le = c => Math.max(1, Math.min(16, Math.round(Number(c.value)) || 2))
+mudosToca = le(mudosTocaCampo)
+mudosCala = le(mudosCalaCampo)
+mudosTocaCampo.value = mudosToca
+mudosCalaCampo.value = mudosCala
+mudosStatus.innerText = "O click fica só na página: o som do pedal não cala."
+mudosTextoAntes = ""
+}
+
+/* o ciclo recomeça no próximo tempo 1, sem parar o click */
+function mudosReancorar(){
+const porC = temposPorCompassoEstudo()
+mudosZerar(metronomeRunning ? Math.ceil(beatCounter / porC) * porC : 0)
+}
+
+function mudosLigar(ligar){
+mudosAtivo = ligar
+mudosChk.checked = ligar
+painelEstudo.classList.toggle("mudosLigado", ligar)
+mudosAtalho.classList.toggle("on", ligar)
+mudosAtalho.setAttribute("aria-pressed", String(ligar))
+mudosTextoAntes = ""
+if(ligar){
+mudosLerCampos()
+mudosReancorar()
+mudosSoltarPedal()
+lastTapAudioTime = -999
+/* sem o som ligado não há o que calar */
+if(!audioEnabled){
+audioEnabled = true
+audioButton.classList.add("on")
+atualizarIconeAudio()
+salvarPrefs()
+}
+try{ audioCtx.resume() }catch(e){}
+}else{
+avisar("")
+}
+mudosAcompanhar()
+}
+
+mudosChk.onchange   = ()=> mudosLigar(mudosChk.checked)
+mudosAtalho.onclick = ()=> mudosLigar(!mudosAtivo)
+
+;[mudosTocaCampo, mudosCalaCampo].forEach(c => c.addEventListener("change", ()=>{
+mudosLerCampos()
+mudosReancorar()
+gravar(CHAVE_MUDOS, JSON.stringify({ toca: mudosToca, cala: mudosCala }))
+}))
+
+/* os números voltam; o interruptor não, como no BPM progressivo */
+try{
+const g = JSON.parse(localStorage.getItem(CHAVE_MUDOS) || "null")
+if(g){ mudosTocaCampo.value = g.toca; mudosCalaCampo.value = g.cala }
+}catch(e){}
+mudosLerCampos()
+
+/* a faixa de aviso, na página e no palco */
+function avisar(html){
+faixaAviso.innerHTML = html
+faixaAviso.hidden = !html
+palcoAviso.innerHTML = html
+}
+
+/* =====================================
+NOTA DA SESSÃO (v20.0)
+===================================== */
+
+/*
+De 0 a 100, só de FIRMEZA: não importa o andamento, nem se ele era o
+"certo". Começa em 100 e perde:
+
+  10 pontos por 1% de oscilação entre as batidas, acima do primeiro 1%
+   5 pontos por 1% de andamento que mudou do começo pro fim do trecho,
+     além do que a própria oscilação explica (no máximo 40)
+   3 pontos por batida perdida ou dobrada
+
+Oscilação de 2% = 90; 4% = 70; 8% = 30. Cada trecho tem a sua nota, e a
+da sessão é a média deles pelo número de batidas: trocar de andamento
+entre um trecho e outro não perde ponto.
+*/
+const CHAVE_NOTAS   = "tapTempoTrainer.notasDia.v1"
+const NOTA_MIN_IVS  = 8
+const NOTAS_NA_TELA = 14
+
+function calcularNota(ivs){
+const med = mediana(ivs)
+if(!(med > 0)) return null
+const bons = ivs.filter(v => v > 0.6 * med && v < 1.6 * med)
+if(bons.length < S_MIN_INTERVALOS) return null
+const m  = average(bons)
+const cv = stdDev(bons) / m * 100
+let perda = 10 * Math.max(0, cv - 1) + 3 * (ivs.length - bons.length)
+if(bons.length >= 9){
+const k = Math.floor(bons.length / 3)
+const dif = Math.abs(average(bons.slice(-k)) - average(bons.slice(0, k))) / m * 100
+perda += Math.min(40, 5 * Math.max(0, dif - 1.5 * cv * Math.sqrt(2 / k)))
+}
+return { nota: Math.max(0, Math.min(100, 100 - perda)), cv: cv, n: ivs.length }
+}
+
+function notaDaSessao(){
+const boas = trechos.filter(t => t.nota)
+const n = boas.reduce((a, t) => a + t.nota.n, 0)
+if(n < NOTA_MIN_IVS) return null
+return {
+nota: Math.round(boas.reduce((a, t) => a + t.nota.nota * t.nota.n, 0) / n),
+cv: boas.reduce((a, t) => a + t.nota.cv * t.nota.n, 0) / n,
+n: n
+}
+}
+
+function nomeDaNota(n){
+return n >= 90 ? "cravado" : n >= 75 ? "firme" : n >= 55 ? "oscilando" : "solto"
+}
+
+function chaveDoDia(d){
+return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")
+}
+
+/* {"2026-12-27": {soma, n, sessoes, melhor}}: a soma já é nota × batidas */
+let notasDia = {}
+
+function normalizarNotas(o){
+const limpo = {}
+if(!o || typeof o !== "object") return limpo
+Object.keys(o).forEach(k =>{
+const d = o[k]
+if(!/^\d{4}-\d\d-\d\d$/.test(k) || !d) return
+const soma = Number(d.soma), n = Number(d.n), s = Number(d.sessoes), m = Number(d.melhor)
+if(n > 0 && soma >= 0 && soma <= 100 * n) limpo[k] = { soma: soma, n: n, sessoes: s > 0 ? s : 1, melhor: m >= 0 && m <= 100 ? m : Math.round(soma / n) }
+})
+return limpo
+}
+
+try{ notasDia = normalizarNotas(JSON.parse(localStorage.getItem(CHAVE_NOTAS) || "null")) }catch(e){}
+
+function salvarNotas(){
+const dias = Object.keys(notasDia).sort()
+while(dias.length > 730) delete notasDia[dias.shift()]
+gravar(CHAVE_NOTAS, JSON.stringify(notasDia))
+}
+
+function registrarNota(s){
+const k = chaveDoDia(new Date())
+const d = notasDia[k] || { soma: 0, n: 0, sessoes: 0, melhor: 0 }
+d.soma += s.nota * s.n
+d.n += s.n
+d.sessoes++
+d.melhor = Math.max(d.melhor, s.nota)
+notasDia[k] = d
+salvarNotas()
+desenharNotas()
+return d
+}
+
+/* chamada pelo RESET, depois de a sessão ser guardada */
+function mostrarNota(s, fugas){
+if(!s && !fugas.length){ tirarNotaDaFaixa(); return }   // poucas batidas: sem nota e sem aviso
+const dia = s ? registrarNota(s) : null
+let t = s
+? "Nota da sessão <b>" + s.nota + "</b> · " + nomeDaNota(s.nota)
++ "<small>oscilou " + s.cv.toFixed(1).replace(".", ",") + "% em " + s.n + " intervalos"
++ (dia.sessoes > 1 ? " · hoje: média " + Math.round(dia.soma / dia.n) + ", melhor " + dia.melhor : "")
++ "</small>"
+: ""
+if(fugas.length) t += "<small>compassos mudos: fuga média " + Math.round(average(fugas.map(Math.abs))) + " ms em " + fugas.length + (fugas.length === 1 ? " volta" : " voltas") + "</small>"
+avisar(t)
+notaNaFaixa = true
+}
+
+let notaNaFaixa = false
+function tirarNotaDaFaixa(){
+if(!notaNaFaixa) return
+notaNaFaixa = false
+mudosTextoAntes = ""
+avisar("")
+}
+
+const notasGrafico = document.getElementById("notasGrafico")
+const notasLeitura = document.getElementById("notasLeitura")
+
+function dataCurta(k){ return k.slice(8) + "/" + k.slice(5, 7) }
+
+function desenharNotas(){
+const dias = Object.keys(notasDia).sort().slice(-NOTAS_NA_TELA)
+document.getElementById("limparNotas").style.display = dias.length ? "" : "none"
+if(!dias.length){
+notasGrafico.innerHTML = ""
+notasLeitura.innerText = "Bata o TAP pelo menos " + (NOTA_MIN_IVS + 1) + " vezes e aperte RESET: a nota aparece aqui."
+return
+}
+const W = 600, H = 210, esq = 42, dir = 26, alto = 24, baixo = 32
+const x = i => dias.length === 1 ? (esq + W - dir) / 2 : esq + 14 + i * (W - esq - dir - 14) / (dias.length - 1)
+const y = v => alto + (100 - v) / 100 * (H - alto - baixo)
+const pts = dias.map((k, i) => ({ k: k, x: x(i), y: y(notasDia[k].soma / notasDia[k].n), v: Math.round(notasDia[k].soma / notasDia[k].n) }))
+let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Nota média por dia de estudo">'
+;[0, 50, 100].forEach(v =>{
+s += '<line x1="' + esq + '" x2="' + (W - 8) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#2a2a2a"/>'
++ '<text x="' + (esq - 8) + '" y="' + (y(v) + 6) + '" text-anchor="end" font-size="17" fill="#999">' + v + '</text>'
+})
+s += '<polyline points="' + pts.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ") + '" fill="none" stroke="#4da3ff" stroke-width="3" stroke-linejoin="round"/>'
+const passo = Math.ceil(dias.length / 7)
+pts.forEach((p, i) =>{
+const ultimo = i === pts.length - 1
+s += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="6" fill="#4da3ff" stroke="#111" stroke-width="2"/>'
+if(ultimo) s += '<text x="' + p.x.toFixed(1) + '" y="' + (p.y < alto + 14 ? p.y + 28 : p.y - 13).toFixed(1) + '" text-anchor="middle" font-size="21" font-weight="bold" fill="#fff">' + p.v + '</text>'
+if((pts.length - 1 - i) % passo === 0) s += '<text x="' + p.x.toFixed(1) + '" y="' + (H - 7) + '" text-anchor="middle" font-size="17" fill="#999">' + dataCurta(p.k) + '</text>'
+})
+notasGrafico.innerHTML = s + '</svg>'
+const ler = i =>{
+const p = pts[i], d = notasDia[p.k]
+notasLeitura.innerText = dataCurta(p.k) + ": média " + p.v + " · melhor " + d.melhor + " · " + d.sessoes + (d.sessoes === 1 ? " sessão" : " sessões")
+}
+ler(pts.length - 1)
+/* tocar ou passar o mouse: lê o dia mais perto */
+notasGrafico.onpointerdown = notasGrafico.onpointermove = e =>{
+const r = notasGrafico.getBoundingClientRect()
+const px = (e.clientX - r.left) / r.width * W
+let m = 0
+pts.forEach((p, i)=>{ if(Math.abs(p.x - px) < Math.abs(pts[m].x - px)) m = i })
+ler(m)
+}
+}
+
+document.getElementById("limparNotas").onclick = ()=>{
+if(!confirm("Apagar as notas de todos os dias?")) return
+notasDia = {}
+salvarNotas()
+desenharNotas()
+}
+
+/* =====================================
+MÚSICA ANTERIOR E PRÓXIMA (v20.0)
+===================================== */
+
+function chaveDaMusica(m){ return JSON.stringify([m.nome, m.descricao, m.bpm, m.compasso]) }
+
+function indiceDaMusica(){
+return musicaAtual === null ? -1 : repertorio.findIndex(m => chaveDaMusica(m) === musicaAtual)
+}
+
+/*
+Na ordem da lista (alfabética), dando a volta no fim. Trocar PARA o que
+estiver tocando e deixa a nova armada: escolher é preparar, não dar
+partida, como no repertório.
+*/
+function mudarMusica(passo){
+if(repertorio.length === 0) return null
+const i = indiceDaMusica()
+const novo = i < 0 ? (passo > 0 ? 0 : repertorio.length - 1)
+: (i + passo + repertorio.length) % repertorio.length
+/* o que foi batido na anterior fecha aqui: não entra na conta da nova */
+fecharTrecho()
+if(!trechoFechado) abrirNovoTrecho()
+if(metronomeRunning) pararMetronomo()
+sincSairDeFase()
+aplicarMusica(repertorio[novo])
+roundedDisplay.innerText = "armado"
+return repertorio[novo]
+}
+
+/* =====================================
+TROCAR DE MÚSICA PELO PÉ (v20.0)
+===================================== */
+
+/*
+Dois jeitos de pedir, conforme o que está gravado no pedal:
+
+  "PROX"  TapTempo v3.2 e v4.1: segurar 2 s. O pé que continua embaixo
+          segue passando, uma música a cada 1,2 s.
+  RST 2x  qualquer pedal que já manda o RST (StompBox no MN, TapTempo
+          antigo): segurar 1 s DUAS vezes seguidas. Entre os dois RST só
+          pode haver a pisada do próprio segundo hold.
+
+Depois da troca, a próxima pisada larga a música. Quem larga é o pedal,
+se ele tem metrônomo (o Tnnn armou); se não tem, é a página.
+*/
+const CHAVE_TROCA_PE = "tapTempoTrainer.trocaPe"
+const RST_DUPLO_MS   = 4000
+const trocaPeChk     = document.getElementById("trocaPeChk")
+const trocaPeDica    = document.getElementById("trocaPeDica")
+
+try{ trocaPeChk.checked = localStorage.getItem(CHAVE_TROCA_PE) !== "0" }catch(e){}
+trocaPeChk.addEventListener("change", ()=> gravar(CHAVE_TROCA_PE, trocaPeChk.checked ? "1" : "0"))
+
+function trocaPeMostrar(){
+trocaPeDica.innerText = pedalMandaProx
+? "segure 2 s: próxima do repertório · siga segurando e ela vai passando"
+: "segure 1 s duas vezes seguidas: próxima do repertório"
+}
+trocaPeMostrar()
+
+/* chamada a cada RST do pedal, DEPOIS do reset() */
+function peRstDuplo(){
+const agora = performance.now()
+const duplo = !pedalMandaProx && peUltimoRst > 0
+&& agora - peUltimoRst < RST_DUPLO_MS && peTapsDesdeRst <= 1
+peUltimoRst = agora
+peTapsDesdeRst = 0
+return duplo
+}
+
+function musicaPeloPe(){
+if(!trocaPeChk.checked) return
+const m = mudarMusica(1)
+if(!m){ btEstado("o repertório está vazio: não há música pra trocar", "erro"); return }
+armadaPeloPe = !pedalTemMetronomo()
+notaNaFaixa = true
+avisar("<b>" + escaparHtml(m.nome) + "</b> · " + m.bpm + " BPM<small>pise pra tocar</small>")
+}
+
+/* =====================================
+MODO PALCO (v20.0)
+===================================== */
+
+const palcoEl      = document.getElementById("palco")
+const palcoTinta   = document.getElementById("palcoTinta")
+const palcoNome    = document.getElementById("palcoNome")
+const palcoDetalhe = document.getElementById("palcoDetalhe")
+const palcoBpm     = document.getElementById("palcoBpm")
+const palcoTempos  = document.getElementById("palcoTempos")
+const palcoAviso   = document.getElementById("palcoAviso")
+const palcoTap     = document.getElementById("palcoTap")
+const palcoPlay    = document.getElementById("palcoPlay")
+
+let palcoEntrouEmTelaCheia = false
+let palcoAntes = {}
+
+function palcoMostrarMusica(){
+const i = indiceDaMusica()
+if(i >= 0){
+const m = repertorio[i]
+palcoNome.innerText = m.nome
+palcoDetalhe.innerText = (i + 1) + " de " + repertorio.length + (m.descricao ? " · " + m.descricao : "")
+}else{
+palcoNome.innerText = repertorio.length ? "Escolha a música" : "Repertório vazio"
+palcoDetalhe.innerText = repertorio.length
+? repertorio.length + (repertorio.length === 1 ? " música" : " músicas") + " no repertório"
+: "cadastre em Gerenciar repertório"
+}
+document.getElementById("palcoAnt").disabled = document.getElementById("palcoProx").disabled = repertorio.length === 0
+}
+
+/* acelerando puxa pro verde, atrasando pro vermelho: as cores da tendência */
+function palcoPintar(){
+const d = palcoTend
+const tem = d !== null && isFinite(d.delta) && Math.abs(d.delta) > d.banda
+if(!tem){ palcoTinta.style.opacity = "0"; return }
+const certeza = Math.min(1, (Math.abs(d.delta) / d.banda - 1) / (TEND_FORTE - 1))
+palcoTinta.style.backgroundColor = d.delta > 0 ? "#00843a" : "#b01212"
+palcoTinta.style.opacity = (0.3 + 0.6 * certeza).toFixed(2)
+}
+
+/* chamada pelo desenho da tendência no dial (null: sem leitura) */
+function palcoTendencia(d){
+palcoTend = d
+if(palcoAberto) palcoPintar()
+}
+
+/*
+O laço do palco tem a própria leitura da grade: funciona também com o
+visual desligado ou no modo cego, que valem pra página de trás.
+*/
+function palcoQuadro(){
+if(!palcoAberto) return
+const tocando = metronomeRunning && gridOrigin.interval > 0
+const n = beatsPerBar > 0 ? beatsPerBar : 1
+const mudou = (chave, valor) => palcoAntes[chave] !== valor && ((palcoAntes[chave] = valor), true)
+
+if(mudou("n", n)){
+palcoTempos.innerHTML = Array.from({ length: n }, (_, i) =>
+'<div class="palcoTempo' + (n > 1 && i === 0 ? " forte" : "") + '">' + (n > 1 ? i + 1 : "") + '</div>').join("")
+palcoTempos.classList.toggle("muitos", n > 5)
+palcoAntes.aceso = undefined
+}
+
+let aceso = -1
+if(tocando && !mudosCalado){
+const agora = audioCtx.currentTime
+const f = (agora - gridOrigin.time) / gridOrigin.interval
+const b = Math.floor(f)
+/* pisca só no começo do tempo, e cala nos 2 tempos depois de uma pisada, como o RESET */
+if(b >= 0 && (f - b) * gridOrigin.interval < Math.min(0.16, gridOrigin.interval * 0.5)
+&& gridOrigin.time + b * gridOrigin.interval - lastTapAudioTime >= TEMPOS_SILENCIO * gridOrigin.interval - 0.005){
+aceso = (gridOrigin.index + b) % n
+}
+}
+if(mudou("aceso", aceso)){
+for(let i = 0; i < palcoTempos.children.length; i++) palcoTempos.children[i].classList.toggle("aceso", i === aceso)
+}
+
+/* com o visor zerado, o andamento que o ▶ vai tocar, em cinza */
+const visor = bpmRoundEl.innerText || bpmRealEl.innerText
+const armado = !isFinite(parseFloat(visor))
+let txt = armado ? String(sanearBpm(bpmInput.value)) : visor
+if(txt.indexOf(".") >= 0) txt = (Math.round(parseFloat(txt) * 10) / 10).toFixed(1).replace(/\.0$/, "").replace(".", ",")
+if(mudou("bpm", txt)){
+palcoBpm.innerText = txt
+palcoBpm.classList.toggle("longo", txt.length > 3)
+}
+if(mudou("armado", armado)) palcoBpm.classList.toggle("armado", armado)
+
+if(mudou("play", bpmStop.innerHTML)) palcoPlay.innerHTML = bpmStop.innerHTML
+
+requestAnimationFrame(palcoQuadro)
+}
+
+function abrirPalco(){
+if(palcoAberto) return
+palcoAberto = true
+palcoAntes = {}
+palcoEl.hidden = false
+document.body.style.overflow = "hidden"
+palcoMostrarMusica()
+palcoPintar()
+requestAnimationFrame(palcoQuadro)
+/* no palco a tela não pode apagar, com ou sem o ajuste */
+pedirWakeLock()
+if(telaCheiaSuportada() && !emTelaCheia()){
+palcoEntrouEmTelaCheia = true
+entrarTelaCheia().catch(()=>{ palcoEntrouEmTelaCheia = false })
+}
+}
+
+function fecharPalco(){
+if(!palcoAberto) return
+palcoAberto = false
+palcoEl.hidden = true
+document.body.style.overflow = ""
+if(!wakeChk.checked) soltarWakeLock()
+/* só sai da tela cheia se foi o palco que entrou */
+if(palcoEntrouEmTelaCheia && emTelaCheia()) sairTelaCheia().catch(()=>{})
+palcoEntrouEmTelaCheia = false
+}
+
+document.addEventListener("visibilitychange", ()=>{
+if(document.visibilityState === "visible" && palcoAberto) pedirWakeLock()
+})
+
+document.getElementById("palcoAbrir").onclick  = abrirPalco
+document.getElementById("palcoFechar").onclick = fecharPalco
+document.getElementById("palcoAnt").onclick    = ()=> mudarMusica(-1)
+document.getElementById("palcoProx").onclick   = ()=> mudarMusica(1)
+document.getElementById("palcoMusica").onclick = ()=> repertorio.length ? abrirRepertorio() : abrirGerenciar()
+document.getElementById("palcoReset").onclick  = ()=> resetButton.click()
+palcoPlay.onclick = ()=> bpmStop.click()
+
+/* o TAP do palco faz o mesmo caminho do TAP da página, com o hold */
+palcoTap.addEventListener("pointerdown", ()=>{
+const zerada = paginaZerada()
+btTapLocal()
+holdTelaArmar(zerada)
+palcoTap.classList.add("active")
+})
+;["pointerup", "pointerleave", "pointercancel"].forEach(t => palcoTap.addEventListener(t, ()=>{
+holdTelaCancelar()
+palcoTap.classList.remove("active")
+}))
+
+/* =====================================
 PREFERÊNCIAS DE USO
 ===================================== */
 
@@ -10522,6 +11661,9 @@ atualizarBalaoFormula()
 atualizarBotaoComposto()
 atualizarAuto()   // v16.0
 atualizarBotaoCompasso()   // v16.1
+
+desenharNotas()        // v20.0
+palcoMostrarMusica()
 
 /* =====================================
 APLICATIVO (v15.3)
