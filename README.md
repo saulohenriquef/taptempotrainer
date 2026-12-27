@@ -33,7 +33,7 @@ O app abre em tela própria, sem a barra do navegador, e funciona sem internet d
 2. Em `sw.js`, troque `VERSAO` para o número da versão nova (por exemplo, `"15.4"`).
 3. Envie as alterações para o GitHub.
 
-Com internet, o app instalado pega a versão nova na próxima vez que for aberto.
+Com internet, o app instalado pega a versão nova na próxima vez que for aberto, ou pelo botão **F5** da aba Ajustes.
 
 ## Direitos autorais
 

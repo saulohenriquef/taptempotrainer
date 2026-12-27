@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v20.0</title>
+<title>Tap Tempo Trainer v21.2</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2588,6 +2588,155 @@ padding:4px 0 6px;
 
 }
 
+/* =====================================
+v21.0 — ABAS EMBAIXO (como na StompBox Remote) E ATUALIZAR A PÁGINA
+===================================== */
+
+:root{ --menuAlt:58px; }
+
+/* puxar pra baixo não atualiza a página: no meio do estudo, perdia a sessão e derrubava o pedal */
+html, body{ overscroll-behavior-y:none; }
+
+body{ padding-bottom:calc(var(--menuAlt) + env(safe-area-inset-bottom, 0px) + 24px); }
+body.umaPagina{ --menuAlt:0px; }
+body.umaPagina #abas{ display:none; }
+
+.foraDaAba{ display:none !important; }
+
+/* acima do conteúdo; abaixo da barra fixa (30), que abre os painéis de escolha, do palco e das janelas */
+#abas{
+position:fixed;
+left:0;
+right:0;
+bottom:0;
+z-index:25;
+height:calc(var(--menuAlt) + env(safe-area-inset-bottom, 0px));
+padding:0 max(4px, calc((100vw - 620px) / 2)) env(safe-area-inset-bottom, 0px);
+display:grid;
+grid-template-columns:repeat(6, minmax(0, 1fr));
+background:#0b0b0b;
+border-top:1px solid var(--line);
+}
+#abas button{
+display:flex;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+gap:3px;
+margin:0;
+padding:0;
+background:none;
+border:0;
+border-radius:0;
+color:#999;
+font-size:12px;
+line-height:1.1;
+}
+#abas svg{
+width:46px;
+height:28px;
+padding:3px 0;
+border-radius:14px;
+fill:none;
+stroke:currentColor;
+stroke-width:2;
+stroke-linecap:round;
+stroke-linejoin:round;
+}
+#abas button[aria-selected="true"]{ color:#fff; font-weight:700; }
+#abas button[aria-selected="true"] svg{ background:#fff; color:#111; }
+#abas button:focus-visible{ outline-offset:-3px; }
+
+/* no modo cego os painéis somem; sem este aviso, a aba pareceria quebrada */
+#abaCega{ display:none; margin:26px 6px; font-size:14px; line-height:1.5; color:#999; }
+body.cego.abaSomeNoCego:not(.umaPagina) #abaCega{ display:block; }
+
+#painelPratica #atalhos{ margin-top:8px; }
+#painelPratica #atalhos button{ min-height:52px; font-size:15px; }
+
+/* v21.1 — o F5 pequeno e o modo da página */
+#painelPagina .linhaOpcao{ min-height:40px; }
+#atualizarPagina{ width:auto; margin:0; padding:7px 14px; font-size:13px; font-weight:700; }
+#modoPagina{ display:flex; gap:3px; padding:3px; background:#1a1a1a; border:1px solid var(--line); border-radius:10px; }
+#modoPagina button{ margin:0; padding:7px 12px; background:none; border:0; border-radius:7px; color:#999; font-size:13px; }
+#modoPagina button[aria-checked="true"]{ background:#fff; color:#111; font-weight:700; }
+
+/* v21.1 — A ABA PESSOAL E A EDIÇÃO DAS ABAS */
+#abaTexto{ display:none; margin:22px 6px 12px; font-size:14px; line-height:1.5; color:#999; }
+#abaTexto b{ display:block; margin-bottom:4px; font-size:17px; color:#fff; }
+body.abaSemNada #abaTexto{ display:block; }
+/* discreto no fim da aba; na aba vazia, um botão de verdade: é o único caminho */
+#editarAba{
+margin:12px 0 0;
+padding:9px 12px;
+background:none;
+border:0;
+color:#999;
+font-size:13px;
+text-decoration:underline;
+text-decoration-color:#444;
+text-underline-offset:4px;
+}
+body.abaSemNada #editarAba{ width:100%; padding:13px; background:#222; border:1px solid var(--line); color:#fff; font-size:15px; text-decoration:none; }
+body.umaPagina #editarAba, body.umaPagina #abaTexto{ display:none; }
+/* v21.2 — travadas: somem os títulos das seções e o botão da edição, como na StompBox Remote.
+   Na aba vazia o botão continua: é o único caminho */
+body.abasTravadas:not(.abaSemNada) #editarAba{ display:none; }
+body.abasTravadas .panel > .eyebrow{ display:none; }
+body.abasTravadas #painelPratica #atalhos{ margin-top:0; }
+#linhaTravar{ flex-wrap:nowrap; }
+#linhaTravar > span:first-child{ text-align:left; }
+#linhaTravar small{ display:block; font-size:11px; color:var(--dim); margin-top:2px; text-align:left; }
+
+#abasFundo{
+display:none;
+position:fixed;
+inset:0;
+z-index:100;
+background:rgba(0,0,0,.72);
+align-items:center;
+justify-content:center;
+padding:14px;
+}
+#abasFundo.aberto{ display:flex; }
+#abasCaixa{
+display:flex;
+flex-direction:column;
+width:100%;
+max-width:440px;
+max-height:92vh;
+max-height:92dvh;
+background:var(--panel);
+border:1px solid var(--line);
+border-radius:14px;
+padding:14px;
+box-shadow:0 10px 40px rgba(0,0,0,.7);
+}
+#abasTitulo{ font-size:17px; font-weight:700; }
+#abasNota{ margin:6px 0 0; font-size:12px; line-height:1.45; color:#999; }
+#abasLista{ display:grid; gap:5px; margin:10px 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.abaLinha{ display:flex; align-items:center; gap:6px; padding:4px 6px; background:#1a1a1a; border:1px solid var(--line); border-radius:9px; }
+.abaLinha .alca{ flex:none; width:30px; height:40px; line-height:40px; font-size:19px; color:#999; cursor:grab; touch-action:none; }
+.abaLinha .nome{ flex:1; min-width:0; text-align:left; font-size:14px; line-height:1.2; }
+.abaLinha button{ flex:none; display:flex; align-items:center; justify-content:center; width:38px; height:40px; margin:0; padding:0; }
+.abaLinha button:disabled{ opacity:.28; }
+.abaLinha.fora .nome{ opacity:.45; }
+.abaLinha.fora .olho{ color:#777; border-style:dashed; }
+.abaLinha.arrastando{ position:relative; z-index:1; border-color:#fff; box-shadow:0 6px 18px rgba(0,0,0,.6); }
+#abasBotoes{ display:flex; gap:8px; }
+#abasBotoes button{ flex:1; margin:0; padding:12px 4px; font-size:14px; }
+#abasBotoes #abasSalvar{ background:#fff; color:#111; font-weight:700; }
+
+
+/* celular deitado: as abas viram uma linha fina, com o nome ao lado do desenho.
+   Fora da aba Tocar a barra de cima rola junto, senão não sobra tela pro conteúdo */
+@media (max-height:480px){
+:root{ --menuAlt:42px; }
+#abas button{ flex-direction:row; gap:6px; }
+#abas svg{ width:36px; height:26px; }
+body[data-aba]:not([data-aba="tocar"]):not(.umaPagina) #topbar{ position:relative; }
+}
+
 @media (prefers-reduced-motion: reduce){
 #reset.spin{ animation:none; }
 #reset.flash::after{ animation:none; }
@@ -2852,11 +3001,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 <!-- fim da barra fixa -->
 
-<!-- v20.0 — atalhos e a faixa de aviso, logo abaixo da barra fixa -->
-<div id="atalhos">
-<button id="palcoAbrir">Modo Palco</button>
-<button id="mudosAtalho" aria-pressed="false">Compassos mudos</button>
-</div>
+<!-- v20.0 — a faixa de aviso, logo abaixo da barra fixa -->
 <div id="faixaAviso" role="status" hidden></div>
 
 <!-- pêndulo com a largura toda; a fórmula é desenhada dentro -->
@@ -2938,6 +3083,30 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 </div>
 
+<!-- ============ PÁGINA (v21.0) ============ -->
+
+<div class="panel" id="painelPagina">
+<div class="eyebrow">Página</div>
+<div class="row linhaOpcao">
+<span>Atualizar a página</span>
+<button id="atualizarPagina" title="Atualizar a página" aria-label="Atualizar a página">F5</button>
+</div>
+<div class="row linhaOpcao">
+<span id="modoRotulo">Modo da página</span>
+<div id="modoPagina" role="radiogroup" aria-labelledby="modoRotulo">
+<button type="button" role="radio" data-modo="abas" aria-checked="true">Com abas</button>
+<button type="button" role="radio" data-modo="normal" aria-checked="false">Normal</button>
+</div>
+</div>
+<div class="row linhaOpcao" id="linhaTravar">
+<span>Travar as abas<small>tela limpa: sem os títulos das seções e sem o botão de mudar as seções</small></span>
+<label class="switch">
+<input type="checkbox" id="travarAbasChk">
+<span class="slider"></span>
+</label>
+</div>
+</div>
+
 <!-- ============ TELA (fica acima da latência) ============ -->
 
 <div class="panel" id="painelTela">
@@ -2960,6 +3129,15 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <input type="checkbox" id="wakeChk">
 <span class="slider"></span>
 </label>
+</div>
+</div>
+
+<!-- v21.1 — os atalhos viraram um card -->
+<div class="panel" id="painelPratica">
+<div class="eyebrow">Praticar</div>
+<div id="atalhos">
+<button id="palcoAbrir">Modo Palco</button>
+<button id="mudosAtalho" aria-pressed="false">Compassos mudos</button>
 </div>
 </div>
 
@@ -3116,6 +3294,12 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div id="calResult"></div>
 </div>
 
+<!-- v21.1 — as seções reordenadas ficam antes daqui -->
+<div id="fimDasSecoes" hidden></div>
+<p id="abaTexto"></p>
+<p id="abaCega">Escondido no modo cego. Toque no olho, ao lado do TAP, para mostrar de novo.</p>
+<button type="button" id="editarAba">Mudar as seções desta aba</button>
+
 <!-- ============ MODO PALCO (v20.0) ============ -->
 
 <div id="palco" role="dialog" aria-label="Modo Palco" hidden>
@@ -3138,6 +3322,21 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <button id="palcoReset">RESET</button>
 <button id="palcoTap">TAP</button>
 <button id="palcoPlay" title="Tocar">&#9654;</button>
+</div>
+</div>
+
+<!-- ============ MUDAR AS SEÇÕES DE UMA ABA (v21.1) ============ -->
+
+<div id="abasFundo">
+<div id="abasCaixa" role="dialog" aria-modal="true" aria-labelledby="abasTitulo">
+<div id="abasTitulo"></div>
+<p id="abasNota">O olho põe ou tira a seção desta aba, sem mexer nas outras. Arraste pela alça (≡) ou use as setas para mudar a ordem. A mesma seção pode estar em várias abas.</p>
+<div id="abasLista"></div>
+<div id="abasBotoes">
+<button type="button" id="abasPadrao"></button>
+<button type="button" id="abasCancelar">Cancelar</button>
+<button type="button" id="abasSalvar">Salvar</button>
+</div>
 </div>
 </div>
 
@@ -3209,11 +3408,21 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 20.0<br>
+Tap Tempo Trainer • Versão 21.2<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
 </div>
+
+<!-- v21.0 — as abas: os mesmos painéis de antes, repartidos (a lista está em ABAS, no fim do script) -->
+<nav id="abas" role="tablist" aria-label="Partes da página">
+<button type="button" role="tab" data-ir="pessoal" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>Pessoal</button>
+<button type="button" role="tab" data-ir="tocar" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>Tocar</button>
+<button type="button" role="tab" data-ir="analise" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7.5 4 15 3-7.5h4"/></svg>Análise</button>
+<button type="button" role="tab" data-ir="estudo" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 4h6.8L19 20H5L8.6 4Z"/><path d="M12 15.5 17.5 6.5"/><path d="M6.2 15.5h11.6"/></svg>Estudo</button>
+<button type="button" role="tab" data-ir="sessoes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="3"/></svg>Sessões</button>
+<button type="button" role="tab" data-ir="ajustes" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>Ajustes</button>
+</nav>
 
 <script>
 
@@ -8053,7 +8262,8 @@ formato: 2,
 data: new Date().toISOString(),
 sessoes: sessionHistory,
 repertorio: repertorio,
-notasDia: notasDia   // v20.0
+notasDia: notasDia,   // v20.0
+abas: minhasAbas       // v21.1
 }
 
 const blob = new Blob([JSON.stringify(pacote)], {type:"application/json"})
@@ -8172,6 +8382,13 @@ if(repertorioNovo){
 ordenarRepertorio()
 salvarRepertorio()
 desenharRepertorio()
+}
+
+/* v21.1 — juntando, ficam as abas deste aparelho, se alguma já foi mudada */
+if(pacote.abas && (!somar || !Object.keys(minhasAbas).length)){
+minhasAbas = abasValidas(pacote.abas)
+salvarMinhasAbas()
+aplicarAbas()
 }
 
 alert("Backup restaurado: " + partes.join(" e ") + ".")
@@ -9002,6 +9219,7 @@ function btEnviarPin(){ const p = pinGuardado(); if(p) btEnviar("PIN " + p) }
 function btPedirPin(texto){
 btPinBloqueado = true
 btEstado(texto, "erro")
+mostrarSecao("bluetooth")   // v21.0 — abre a aba do campo do PIN
 const c = document.getElementById("pinBT")
 if(c){ try{ c.focus() }catch(e){} }
 }
@@ -11664,6 +11882,297 @@ atualizarBotaoCompasso()   // v16.1
 
 desenharNotas()        // v20.0
 palcoMostrarMusica()
+
+/* =====================================
+ABAS E ATUALIZAR A PÁGINA (v21.0; editáveis na v21.1)
+===================================== */
+
+/*
+A aba só diz quais seções aparecem, e em que ordem: as outras ganham
+.foraDaAba. A barra fixa (BPM, TAP, RESET) e a faixa de aviso ficam em
+todas. Trocar de aba não mexe no metrônomo, na contagem nem no Bluetooth.
+
+v21.1 — toda aba é editável, como na StompBox Remote. ABAS é a de
+fábrica; a que o usuário mudou tem a lista dela em minhasAbas. Cada
+seção existe uma vez só no HTML: a que está em duas abas é a mesma, e
+entrar numa aba põe os blocos na ordem dela.
+
+Na StompBox Remote as setas do teclado andam entre as abas. Aqui
+não: as setas são o pedal HID (tap e reset).
+*/
+const SECOES = {   // na ordem do HTML: [nome, elemento]
+pendulo:   ["Pêndulo", "pendulum"],
+celulas:   ["Barra de subdivisões", "visualMetro"],
+tempos:    ["Tempos do compasso", "barraCompasso"],
+tendencia: ["Tendência de andamento", "telemetry"],
+trecho:    ["Trecho atual vs. anterior", "telemetry2"],
+analise:   ["Análise", "painelAnalise"],
+grafico:   ["Gráfico", "chart"],
+notas:     ["Nota por dia", "painelNotas"],
+sessoes:   ["Sessões, backup e repertório", "painelSessoes"],
+pagina:    ["Página", "painelPagina"],
+tela:      ["Tela", "painelTela"],
+atalhos:   ["Modo Palco e compassos mudos", "painelPratica"],
+estudo:    ["Estudo", "painelEstudo"],
+bluetooth: ["Conexão Bluetooth", "painelBluetooth"],
+latencia:  ["Latência", "painelLatencia"]
+}
+const TODAS_SECOES = Object.keys(SECOES)
+/* no modo normal o Modo Palco e os compassos mudos abrem a página, como sempre foi */
+const SECOES_NORMAL = ["atalhos"].concat(TODAS_SECOES.filter(k => k !== "atalhos"))
+const ABAS = {
+pessoal: [],
+tocar:   ["pendulo", "celulas", "tempos", "tendencia"],
+analise: ["trecho", "analise", "grafico"],
+estudo:  ["atalhos", "estudo"],
+sessoes: ["notas", "sessoes"],
+ajustes: ["pagina", "tela", "bluetooth", "latencia"]
+}
+const NOMES_ABAS = { pessoal:"Pessoal", tocar:"Tocar", analise:"Análise", estudo:"Estudo", sessoes:"Sessões", ajustes:"Ajustes" }
+
+const CHAVE_ABA         = "tapTempoTrainer.aba"
+const CHAVE_UMA_PAGINA  = "tapTempoTrainer.umaPagina"
+const CHAVE_MINHAS_ABAS = "tapTempoTrainer.minhasAbas"
+const CHAVE_TRAVAR      = "tapTempoTrainer.abasTravadas"   // v21.2
+const travarAbasChk     = document.getElementById("travarAbasChk")
+const botoesAbas        = Array.from(document.querySelectorAll("#abas [data-ir]"))
+const botoesModo        = Array.from(document.querySelectorAll("#modoPagina [data-modo]"))
+const atualizarPaginaBt = document.getElementById("atualizarPagina")
+const fimDasSecoes      = document.getElementById("fimDasSecoes")
+const abaTexto          = document.getElementById("abaTexto")
+const editarAbaBt       = document.getElementById("editarAba")
+
+let abaAtual   = "tocar"
+let umaPagina  = false
+let abasTravadas = false   // v21.2
+let minhasAbas = {}
+const rolagemDaAba = {}   // cada aba guarda a rolagem dela
+
+const elDaSecao = k => document.getElementById(SECOES[k][1])
+const listaDaAba = aba => minhasAbas[aba] || ABAS[aba]
+
+/* só abas e seções que existem, sem repetir; a seção Página não sai de Ajustes: é o caminho do atualizar */
+function abasValidas(m){
+const r = {}
+if(m && typeof m === "object") Object.keys(ABAS).forEach(aba =>{
+if(!Array.isArray(m[aba])) return
+const l = m[aba].filter((k, i, a) => TODAS_SECOES.includes(k) && a.indexOf(k) === i)
+if(aba === "ajustes" && !l.includes("pagina")) l.unshift("pagina")
+if(l.join() !== ABAS[aba].join()) r[aba] = l
+})
+return r
+}
+
+function salvarMinhasAbas(){
+try{
+if(Object.keys(minhasAbas).length) localStorage.setItem(CHAVE_MINHAS_ABAS, JSON.stringify(minhasAbas))
+else localStorage.removeItem(CHAVE_MINHAS_ABAS)
+}catch(e){}
+}
+
+/* só mexe no HTML quando a ordem muda de verdade */
+function ordenarSecoes(lista){
+const ordem = lista.concat(TODAS_SECOES.filter(k => !lista.includes(k)))
+const agora = TODAS_SECOES.slice().sort((a, b) =>
+elDaSecao(a).compareDocumentPosition(elDaSecao(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
+if(agora.join() !== ordem.join()) ordem.forEach(k => fimDasSecoes.before(elDaSecao(k)))
+}
+
+function aplicarAbas(){
+const lista = umaPagina ? SECOES_NORMAL : listaDaAba(abaAtual)
+document.body.dataset.aba = abaAtual
+document.body.classList.toggle("umaPagina", umaPagina)
+document.body.classList.toggle("abasTravadas", abasTravadas)   // v21.2
+travarAbasChk.checked = abasTravadas
+document.body.classList.toggle("abaSemNada", lista.length === 0)
+/* no modo cego só estas duas continuam à vista */
+document.body.classList.toggle("abaSomeNoCego", lista.length > 0 && !lista.includes("atalhos") && !lista.includes("pagina"))
+ordenarSecoes(lista)
+TODAS_SECOES.forEach(k => elDaSecao(k).classList.toggle("foraDaAba", !lista.includes(k)))
+document.getElementById("credits").classList.toggle("foraDaAba", !umaPagina && abaAtual !== "ajustes")
+abaTexto.innerHTML = abaAtual === "pessoal"
+? "<b>Esta aba é sua</b>Escolha as seções que você mais usa e a ordem delas. Elas aparecem aqui e continuam também nas abas de sempre."
+: "Esta aba está vazia."
+editarAbaBt.textContent = lista.length ? "Mudar as seções desta aba" : "Escolher as seções"
+botoesAbas.forEach(b => b.setAttribute("aria-selected", b.dataset.ir === abaAtual ? "true" : "false"))
+botoesModo.forEach(b => b.setAttribute("aria-checked", (b.dataset.modo === "normal") === umaPagina ? "true" : "false"))
+}
+
+function irParaAba(aba){
+
+/* tocar na aba aberta sobe pro começo dela */
+if(aba === abaAtual){
+window.scrollTo(0, 0)
+return
+}
+
+paineisEscolha.forEach(p => p.fechar())
+rolagemDaAba[abaAtual] = window.scrollY
+abaAtual = aba
+try{ localStorage.setItem(CHAVE_ABA, aba) }catch(e){}
+aplicarAbas()
+window.scrollTo(0, rolagemDaAba[aba] || 0)
+
+}
+
+/* abre uma aba que tenha a seção (a Pessoal por último). Se foi tirada de todas, ela aparece em Ajustes até a próxima troca de aba */
+function mostrarSecao(k){
+if(umaPagina || listaDaAba(abaAtual).includes(k)) return
+const tem = ["ajustes", "tocar", "analise", "estudo", "sessoes", "pessoal"].find(a => listaDaAba(a).includes(k))
+irParaAba(tem || "ajustes")
+elDaSecao(k).classList.remove("foraDaAba")
+}
+
+botoesAbas.forEach(b => { b.onclick = ()=> irParaAba(b.dataset.ir) })
+
+/* o modo da página: com abas, ou o normal (tudo numa página só, como até a v20.0) */
+botoesModo.forEach(b => { b.onclick = ()=>{
+if((b.dataset.modo === "normal") === umaPagina) return
+umaPagina = !umaPagina
+if(!umaPagina) abaAtual = "ajustes"   // a escolha continua à vista depois da troca
+try{ localStorage.setItem(CHAVE_UMA_PAGINA, umaPagina ? "1" : "0") }catch(e){}
+aplicarAbas()
+b.scrollIntoView({ block:"center" })
+} })
+
+/* v21.2 — travar as abas: também tira os títulos das seções, nos dois modos da página */
+travarAbasChk.onchange = ()=>{
+abasTravadas = travarAbasChk.checked
+try{ localStorage.setItem(CHAVE_TRAVAR, abasTravadas ? "1" : "0") }catch(e){}
+aplicarAbas()
+travarAbasChk.blur()   // com o foco num campo, as setas do pedal HID não contam
+}
+
+/* ---------- v21.1 — a janela que muda as seções de uma aba ---------- */
+
+const abasFundo = document.getElementById("abasFundo")
+const abasLista = document.getElementById("abasLista")
+const abasPadraoBt = document.getElementById("abasPadrao")
+let abaEditada = null
+let ordemTrabalho = []   // todas as seções, na ordem da janela
+let foraTrabalho  = []   // as que não estão na aba
+
+function porNaJanela(lista){
+foraTrabalho = TODAS_SECOES.filter(k => !lista.includes(k))
+ordemTrabalho = lista.concat(foraTrabalho)
+desenharAbasLista()
+}
+
+function desenharAbasLista(){
+abasLista.innerHTML = ""
+ordemTrabalho.forEach((k, pos) =>{
+const fora = foraTrabalho.includes(k)
+const nome = SECOES[k][0]
+const linha = document.createElement("div")
+linha.className = "abaLinha" + (fora ? " fora" : "")
+linha.dataset.k = k
+linha.innerHTML = '<span class="alca" aria-hidden="true">≡</span><span class="nome"></span>'
++ '<button type="button" class="olho"></button>'
++ '<button type="button" class="sobe">▲</button>'
++ '<button type="button" class="desce">▼</button>'
+linha.querySelector(".nome").textContent = nome
+const olho = linha.querySelector(".olho")
+const sobe = linha.querySelector(".sobe")
+const desce = linha.querySelector(".desce")
+olho.innerHTML = fora ? ICONE_OLHO_FECHADO : ICONE_OLHO_ABERTO
+olho.setAttribute("aria-pressed", fora ? "false" : "true")
+olho.setAttribute("aria-label", (fora ? "Pôr na aba: " : "Tirar da aba: ") + nome)
+olho.disabled = k === "pagina" && abaEditada === "ajustes"
+sobe.setAttribute("aria-label", "Subir: " + nome)
+desce.setAttribute("aria-label", "Descer: " + nome)
+sobe.disabled = pos === 0
+desce.disabled = pos === ordemTrabalho.length - 1
+olho.onclick = ()=>{
+foraTrabalho = fora ? foraTrabalho.filter(x => x !== k) : foraTrabalho.concat(k)
+desenharAbasLista()
+}
+const trocar = com =>{
+ordemTrabalho[pos] = ordemTrabalho[com]
+ordemTrabalho[com] = k
+desenharAbasLista()
+}
+sobe.onclick = ()=> trocar(pos - 1)
+desce.onclick = ()=> trocar(pos + 1)
+abasLista.appendChild(linha)
+})
+}
+
+/* arrastar pela alça: a linha anda junto com o dedo e as outras abrem espaço */
+{
+let linha = null
+abasLista.addEventListener("pointerdown", e =>{
+const alca = e.target.closest(".alca")
+if(!alca) return
+linha = alca.closest(".abaLinha")
+linha.classList.add("arrastando")
+e.preventDefault()
+})
+/* na janela, e não na alça: a linha muda de lugar no meio do arrasto */
+window.addEventListener("pointermove", e =>{
+if(!linha) return
+const caixa = abasLista.getBoundingClientRect()
+if(e.clientY < caixa.top + 28) abasLista.scrollTop -= 14
+else if(e.clientY > caixa.bottom - 28) abasLista.scrollTop += 14
+const antes = Array.from(abasLista.children).find(r =>{
+if(r === linha) return false
+const b = r.getBoundingClientRect()
+return e.clientY < b.top + b.height / 2
+})
+if(antes){ if(linha.nextElementSibling !== antes) abasLista.insertBefore(linha, antes) }
+else if(abasLista.lastElementChild !== linha) abasLista.appendChild(linha)
+})
+const soltar = ()=>{
+if(!linha) return
+linha = null
+ordemTrabalho = Array.from(abasLista.children).map(r => r.dataset.k)
+desenharAbasLista()
+}
+window.addEventListener("pointerup", soltar)
+window.addEventListener("pointercancel", soltar)
+}
+
+function fecharEditorAba(){ abasFundo.classList.remove("aberto") }
+
+editarAbaBt.onclick = ()=>{
+abaEditada = abaAtual
+document.getElementById("abasTitulo").textContent = "Aba " + NOMES_ABAS[abaEditada]
+abasPadraoBt.textContent = abaEditada === "pessoal" ? "Esvaziar" : "Como veio"
+porNaJanela(listaDaAba(abaEditada))
+abasFundo.classList.add("aberto")
+abasLista.scrollTop = 0
+}
+
+abasPadraoBt.onclick = ()=> porNaJanela(ABAS[abaEditada])
+document.getElementById("abasCancelar").onclick = fecharEditorAba
+abasFundo.onclick = e =>{ if(e.target === abasFundo) fecharEditorAba() }
+
+document.getElementById("abasSalvar").onclick = ()=>{
+const novas = Object.assign({}, minhasAbas)
+novas[abaEditada] = ordemTrabalho.filter(k => !foraTrabalho.includes(k))
+minhasAbas = abasValidas(novas)
+salvarMinhasAbas()
+fecharEditorAba()
+aplicarAbas()
+window.scrollTo(0, 0)
+}
+
+/* recarregar desconecta o pedal e perde a sessão que não passou pelo RESET: com algo em jogo, pergunta antes */
+atualizarPaginaBt.onclick = ()=>{
+const perde = []
+if(intervals.length > 0 || trechos.length > 0) perde.push("A sessão em andamento não foi salva. Para guardar, cancele e aperte RESET antes.")
+if(btConectado()) perde.push("O Bluetooth desconecta. Depois é só tocar em Conectar.")
+if(perde.length && !confirm("Atualizar a página?\n\n" + perde.join("\n\n"))) return
+location.reload()
+}
+
+try{
+const guardada = localStorage.getItem(CHAVE_ABA)
+if(Object.prototype.hasOwnProperty.call(ABAS, guardada)) abaAtual = guardada
+umaPagina = localStorage.getItem(CHAVE_UMA_PAGINA) === "1"
+abasTravadas = localStorage.getItem(CHAVE_TRAVAR) === "1"   // v21.2
+minhasAbas = abasValidas(JSON.parse(localStorage.getItem(CHAVE_MINHAS_ABAS)))
+}catch(e){}
+aplicarAbas()
 
 /* =====================================
 APLICATIVO (v15.3)
