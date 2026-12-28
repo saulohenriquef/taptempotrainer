@@ -6,11 +6,29 @@ Todos os direitos reservados. Proibido copiar, modificar,
 redistribuir ou republicar, no todo ou em parte, sem autorização
 por escrito do autor. Veja o arquivo LICENSE.
 -->
+<!--
+VERSÃO 24.0 — 28/12/2026 19:56 (Brasília)
+
+Metrônomo, tap tempo e treino de andamento, num arquivo só (mais o
+manifest, o sw.js e os ícones, pra instalar como app).
+
+Onde está cada coisa no script, na ordem:
+  agendador de cliques (Web Audio, num Worker), pêndulo e barra do
+  compasso, análise dos taps, calibração, sessões, relatório e backup,
+  compasso (AUTO e personalizado), hold, Bluetooth com os pedais
+  (StompBox e TapTempo) e sincronia de fase, repertório, estudo e
+  compassos mudos, RecShow, Ouvir BPM (o detector roda num Worker),
+  abas.
+
+O changelog fica fora da página desde a v18.0: um arquivo por versão
+(Tap_Tempo_Trainer_vA_B_CHANGELOG.md) e o mestre
+CHANGELOG_TAP_TEMPO_TRAINER_ATUAL.md.
+-->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v23.4</title>
+<title>Tap Tempo Trainer v24.0</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -98,6 +116,9 @@ text-align:center;
 }
 
 html, body{ touch-action:manipulation; }
+
+/* v24.0 — no TAP, o dedo que escorrega um pouco não vira rolagem: a rolagem cancelava o hold no meio */
+#tap, #palcoTap{ touch-action:none; }
 
 .wrap{
 width:100%;
@@ -1991,6 +2012,33 @@ overflow-y:auto;
 min-height:60px;
 }
 
+/* v24.0 — os títulos que ordenam a lista */
+.repOrdens{
+display:flex;
+gap:6px;
+padding:0 4px 6px;
+border-bottom:1px solid #1c1c1c;
+}
+
+.repOrdens[hidden]{ display:none; }
+
+.repOrdem{
+margin:0;
+padding:7px 8px;
+font-size:12px;
+line-height:1;
+color:#8a8a8a;
+background:transparent;
+border-color:transparent;
+}
+
+.repOrdem:first-child{
+margin-right:auto;
+padding-left:0;
+}
+
+.repOrdem.ativa{ color:#eee; }
+
 .repItem{
 display:flex;
 align-items:center;
@@ -3536,7 +3584,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div id="ouvCampos">
 
 <div class="row linhaOpcao">
-<span>Contínuo<small>repete as escutas até você segurar o TAP (hold); cada sessão vai pro histórico</small></span>
+<span>Contínuo<small>repete as escutas até você segurar o TAP (hold) ou dar RESET; cada sessão vai pro histórico</small></span>
 <label class="switch">
 <input type="checkbox" id="ouvContinuo" checked>
 <span class="slider"></span>
@@ -3544,11 +3592,16 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div class="row linhaOpcao">
-<span>Ouvir por<small>cada escuta; os 2 s de antes também contam. O microfone é o escolhido no RecShow</small></span>
+<span>Ouvir por<small>cada escuta; os 2 s de antes também contam</small></span>
 <span class="campoMs">
 <input type="number" id="ouvTempo" min="4" max="30" step="1" value="10">
 <span class="sufixo">s</span>
 </span>
+</div>
+
+<div class="row linhaOpcao">
+<span>Microfone<small>o mesmo do RecShow; com fone Bluetooth, o do celular ouve melhor</small></span>
+<select id="ouvMic" class="repSelect" style="max-width:11em"><option value="">Padrão do aparelho</option></select>
 </div>
 
 <div class="row linhaOpcao">
@@ -3839,6 +3892,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <input type="text" id="repertorioFiltro" placeholder="Buscar…">
 
+<div id="repertorioOrdem" class="repOrdens" hidden></div>
 <div id="repertorioLista"></div>
 
 </div>
@@ -3878,6 +3932,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div class="gerSecao">
 <div class="gerTitulo">Músicas <span id="gerContagem"></span></div>
 <input type="text" id="gerenciarFiltro" placeholder="Buscar…">
+<div id="gerenciarOrdem" class="repOrdens" hidden></div>
 <div id="gerenciarLista"></div>
 </div>
 
@@ -3895,7 +3950,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 23.4<br>
+Tap Tempo Trainer • Versão 24.0<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -4239,6 +4294,66 @@ const ctx    = canvas.getContext("2d")
 const pendCanvas = document.getElementById("pendulum")
 const pctx       = pendCanvas.getContext("2d")
 
+/*
+v24.0 — OS DESENHOS NO TAMANHO DE VERDADE.
+
+Cada canvas tinha 600 pontos de largura e era espremido pra caber na tela:
+no celular, a largura encolhia mais que a altura, o peso do pêndulo saía
+oval e as letras, finas e borradas. Agora ele tem os pontos da tela do
+aparelho, e o desenho usa a mesma escala nos dois sentidos.
+
+A ALTURA do desenho é fixa (a de sempre: 190, 88, 200, 90). A LARGURA é a
+que couber: quem desenha lê W e H daqui, não do canvas.
+
+O tamanho só é medido quando muda (ResizeObserver): medir a cada quadro
+do pêndulo custaria caro.
+*/
+const telas = new Map()
+
+function telaCriar(el, redesenhar){
+
+const t = { W: el.width, H: el.height, redesenhar: redesenhar, dpr: 0 }
+telas.set(el, t)
+telaMedir(el)
+
+if(window.ResizeObserver) new ResizeObserver(()=>{ if(telaMedir(el)) t.redesenhar() }).observe(el)
+
+return t
+
+}
+
+/* ajusta os pontos do canvas ao tamanho na tela; devolve se mudou */
+function telaMedir(el){
+
+const t = telas.get(el)
+const lw = el.clientWidth, lh = el.clientHeight
+
+if(!(lw > 0 && lh > 0)) return false   // escondido: fica como estava
+
+const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1))
+const pw = Math.round(lw * dpr), ph = Math.round(lh * dpr)
+
+if(t.dpr === dpr && el.width === pw && el.height === ph) return false
+
+el.width  = pw
+el.height = ph
+t.dpr = dpr
+
+const escala = ph / t.H
+t.W = pw / escala
+el.getContext("2d").setTransform(escala, 0, 0, escala, 0, 0)
+
+return true
+
+}
+
+/* mudou a densidade sem mudar o tamanho (outro monitor, zoom) */
+window.addEventListener("resize", ()=> telas.forEach((t, el)=>{ if(telaMedir(el)) t.redesenhar() }))
+
+const telaPendulo = telaCriar(pendCanvas, ()=> garantirAnimacaoPendulo())
+const telaMedidor = telaCriar(gCanvas, ()=> drawGMeter())
+const telaGrafico = telaCriar(canvas, ()=> drawChart(average(intervals)))
+
 
 /* =====================================
 UTILIDADES
@@ -4254,6 +4369,7 @@ arred = texto -> real em vermelho à esquerda,
 function mostrarBpm(real, arred){
 
 bpmRow.classList.remove("ouvirDuo", "ouvirUm")   // v23.2 — o visor volta a ser do metrônomo
+ouvVisorAntes = null   // v24.0 — o que estava guardado ficou velho: ao desligar o Ouvir BPM, volta este número
 bpmRealEl.title = ""
 bpmRoundEl.title = ""
 bpmRealEl.innerText = real
@@ -4419,19 +4535,30 @@ scheduledNodes.push({ osc:osc, gain:gain, time:playTime })
 
 }
 
-/* cancela cliques já agendados que ainda não soaram */
-function cancelScheduled(){
+/*
+Cancela cliques já agendados que ainda não soaram.
+
+v24.0 — com calar = true (o RESET), apaga também o clique que está soando
+agora, em uns 10 ms, sem estalo. É o que deixa o RESET manter o áudio
+aberto em vez de fechar e abrir outro.
+*/
+function cancelScheduled(calar){
 
 const now = audioCtx.currentTime
 
 scheduledNodes.forEach(n=>{
-if(n.time > now){
 try{
+if(n.time > now){
 n.gain.gain.cancelScheduledValues(now)
 n.gain.gain.setValueAtTime(0, now)
 n.osc.stop(now)
-}catch(e){ /* já parado */ }
+}else if(calar && n.time + 0.06 > now){
+if(n.gain.gain.cancelAndHoldAtTime) n.gain.gain.cancelAndHoldAtTime(now)
+else n.gain.gain.cancelScheduledValues(now)
+n.gain.gain.setTargetAtTime(0, now, 0.002)
+n.osc.stop(now + 0.012)
 }
+}catch(e){ /* já parado */ }
 })
 
 /* mantém só os que já soaram há pouco; os futuros foram cancelados */
@@ -4610,6 +4737,7 @@ verificarSilencio()
 atualizarBotaoPlay()
 recVerificar()   // v22.0
 ouvVerificar()   // v23.1
+if(estudoAtivo) atualizarStatusEstudo()   // v24.0
 }, 120)
 
 /*
@@ -4792,7 +4920,7 @@ ficar vazia ocupando altura.
 let compassoFills = []
 let compassoCelulas = []
 let grupoSegs = []
-let compassoMontadoCom = null
+let compassoMontadoCom = null   // v24.0 — tempos e grupos ("6:3+3"): só os tempos confundiam 6/4 com 6/8
 let compassoAcesoIdx = -1
 
 /* último estado desenhado, para não escrever no DOM à toa */
@@ -4801,9 +4929,11 @@ let compassoUltimoFrac = -1
 
 function montarBarraCompasso(){
 
-if(compassoMontadoCom === beatsPerBar) return
+const desenho = beatsPerBar + ":" + compostoGrupos.join("+")
 
-compassoMontadoCom = beatsPerBar
+if(compassoMontadoCom === desenho) return
+
+compassoMontadoCom = desenho
 
 barraCompasso.innerHTML = ""
 compassoFills = []
@@ -5005,8 +5135,8 @@ requestAnimationFrame(drawPendulum)
 
 function drawPendulum(){
 
-const W = pendCanvas.width
-const H = pendCanvas.height
+const W = telaPendulo.W   // v24.0
+const H = telaPendulo.H
 
 pctx.clearRect(0,0,W,H)
 
@@ -5350,7 +5480,14 @@ reancorando a grade, como antes.
 v17.1 — o hold virou opção (modoHold). Sem ele, liga sozinho no 5º tap,
 como até a v16.4.
 */
-if(tapCount >= 5 && (!modoHold || metronomeRunning)){
+/*
+v24.0 — enquanto o Ouvir BPM escuta, os taps só guiam o nível: não ligam o
+metrônomo. O clique entraria no microfone, e o hold que para a escuta
+parecia ligar o metrônomo. Se ele já estava tocando, segue como sempre.
+*/
+const escutando = !!(ouvSessao && !ouvSessao.parando)
+
+if(tapCount >= 5 && (metronomeRunning || (!modoHold && !escutando))){
 resyncMetronome(posNoCompasso)
 }
 
@@ -5538,7 +5675,7 @@ const barH   = 24
 const barBot = barTop + barH
 
 const segW = meia / G_SEGS
-const gap  = 2.2
+const gap  = segW * 0.17   // v24.0 — era 2,2 fixo, pra 600 de largura
 
 /* ---------- régua e faixa de incerteza ---------- */
 
@@ -5804,7 +5941,7 @@ drawGMeter()
 
 function drawGMeter(){
 
-desenharTelemetria(gctx, gCanvas.width, gCanvas.height, {
+desenharTelemetria(gctx, telaMedidor.W, telaMedidor.H, {
 valor: gDrift,
 max: G_MAX,
 banda: gBanda,
@@ -6051,7 +6188,7 @@ limparAnalise()
 updateGMeter(null)
 updateSegBar()
 
-ctx.clearRect(0,0,canvas.width,canvas.height)
+ctx.clearRect(0,0,telaGrafico.W,telaGrafico.H)
 
 }
 
@@ -6230,7 +6367,9 @@ GRÁFICO
 
 function drawChart(avgInterval){
 
-ctx.clearRect(0,0,canvas.width,canvas.height)
+const W = telaGrafico.W, H = telaGrafico.H   // v24.0
+
+ctx.clearRect(0,0,W,H)
 
 if(intervals.length < 2) return
 
@@ -6244,18 +6383,18 @@ if(range === 0) range = 1
 
 /* margem interna para os pontos não colarem na borda */
 const pad = 18
-const h = canvas.height - pad*2
+const h = H - pad*2
 
-const step = canvas.width / (data.length - 1)
+const step = W / (data.length - 1)
 
-const yOf = v => canvas.height - pad - ((v - min)/range) * h
+const yOf = v => H - pad - ((v - min)/range) * h
 
 /* linha média */
 ctx.strokeStyle = "#00ff99"
 ctx.setLineDash([4,4])
 ctx.beginPath()
 ctx.moveTo(0, yOf(avgInterval))
-ctx.lineTo(canvas.width, yOf(avgInterval))
+ctx.lineTo(W, yOf(avgInterval))
 ctx.stroke()
 ctx.setLineDash([])
 
@@ -6352,6 +6491,7 @@ gain.gain.exponentialRampToValueAtTime(0.0001, calNextBeat + 0.035)
 
 osc.start(calNextBeat)
 osc.stop(calNextBeat + 0.05)
+scheduledNodes.push({ osc:osc, gain:gain, time:calNextBeat })   // v24.0 — pra o Cancelar e o RESET calarem estes também
 
 calBeatsPerf.push(perfFromAudio(calNextBeat))
 
@@ -6398,6 +6538,7 @@ calStatus.innerHTML =
 function stopCalibration(){
 
 calibrating = false
+cancelScheduled()   // v24.0 — sem clique sobrando depois do Cancelar
 calibrateBtn.innerText = "Calibrar"
 
 }
@@ -6547,10 +6688,61 @@ atualizarEstadoLatencia()
 SESSÕES
 ===================================== */
 
+/*
+v24.0 — UMA SESSÃO SANEADA, ou null se não tem andamento.
+
+As sessões podem vir de fora: de um backup editado, de uma versão antiga.
+Uma sem BPM derrubava a montagem do histórico, e como ele é montado na
+abertura, o app não funcionava mais. E um texto no lugar de um número ia
+pra dentro do HTML da lista.
+
+Sessões de antes da v5.61 não têm o desvio em BPM: sai estimado, pela
+derivada do andamento em relação ao intervalo (bpm² / 60000).
+*/
+function normalizarSessao(v){
+
+if(!v || typeof v !== "object") return null
+
+const num = (x, padrao) => (typeof x === "number" && isFinite(x)) ? x : padrao
+
+const bpm = num(v.bpm, 0)
+if(!(bpm > 0)) return null
+
+const std = Math.max(0, num(v.std, 0))
+
+const limpa = Object.assign({}, v, {
+bpm: bpm,
+std: std,
+stdBpm: Math.max(0, num(v.stdBpm, std * bpm * bpm / 60000)),
+drift: num(v.drift, null),
+driftSe: num(v.driftSe, null),
+nota: num(v.nota, null),
+nome: (typeof v.nome === "string" || typeof v.nome === "number") ? String(v.nome).trim().slice(0, 40) : "",
+trechos: (Array.isArray(v.trechos) ? v.trechos : [])
+.filter(t => t && num(t.bpm, 0) > 0)
+.map(t => ({ bpm: t.bpm, n: Math.max(1, num(t.n, 1)), sigma: Math.max(0, num(t.sigma, 0)) })),
+fugas: (Array.isArray(v.fugas) ? v.fugas : []).filter(x => typeof x === "number" && isFinite(x))
+})
+
+if(v.fonte === "ouvir") limpa.escutas = Math.max(1, Math.round(num(v.escutas, 1)))
+else{ delete limpa.fonte; delete limpa.escutas }
+
+const data = num(v.date, 0)
+if(data > 0) limpa.date = data
+else delete limpa.date
+
+return limpa
+
+}
+
+function normalizarSessoes(lista){
+return (Array.isArray(lista) ? lista : []).map(normalizarSessao).filter(Boolean)
+}
+
 function loadSessions(){
 try{
 const raw = localStorage.getItem(STORAGE_KEY)
-if(raw){ sessionHistory = JSON.parse(raw) || [] }
+if(raw){ sessionHistory = normalizarSessoes(JSON.parse(raw)) }   // v24.0
 }catch(e){
 sessionHistory = []
 }
@@ -6642,17 +6834,7 @@ driftTxt = confiavel
 : " · sem tendência clara"
 }
 
-/*
-Sessões gravadas antes da v5.61 não têm o desvio em BPM.
-Nesse caso ele é estimado pela derivada do andamento em
-relação ao intervalo: dBPM/dms = bpm² / 60000.
-É aproximação, mas evita deixar o campo vazio.
-*/
-let sBpm = v.stdBpm
-
-if(typeof sBpm !== "number"){
-sBpm = v.std * (v.bpm * v.bpm) / 60000
-}
+const sBpm = v.stdBpm   // v24.0: o normalizarSessao() estima o das sessões antigas
 
 /*
 Sessões gravadas antes desta versão não têm trechos salvos;
@@ -6744,12 +6926,25 @@ tudo o que a tela já mostra, organizado para ficar arquivado.
 */
 function exportRelatorio(){
 
-if(intervals.length < 2){
-alert("Toque alguns taps antes de exportar.")
+/* v24.0 — sem taps na tela (depois do RESET, ou só com o Ouvir BPM), o relatório sai com o histórico */
+const temTaps = intervals.length >= 2
+
+if(!temTaps && sessionHistory.length === 0){
+alert("Ainda não há o que exportar: toque alguns taps ou salve uma sessão com o RESET.")
 return
 }
 
 const agora = new Date()
+const linhas = []
+
+linhas.push(SEP_RELATORIO)
+linhas.push(temTaps ? "TAP TEMPO TRAINER — RELATÓRIO DE SESSÃO" : "TAP TEMPO TRAINER — HISTÓRICO DE SESSÕES")
+linhas.push(SEP_RELATORIO)
+linhas.push("Gerado em: " + agora.toLocaleString("pt-BR"))
+linhas.push("")
+
+if(temTaps){
+
 const avgInterval = average(intervals)
 const bpmMedio = 60000 / avgInterval
 const std = stdDev(intervals)
@@ -6758,14 +6953,6 @@ const stdBpm = stdDev(bpmsInstantaneos)
 const within = intervals.filter(i => Math.abs(i - avgInterval) <= 5).length
 const estabilidade = (within / intervals.length) * 100
 const duracaoSeg = (tapTimes[tapTimes.length - 1] - tapTimes[0]) / 1000
-
-const linhas = []
-
-linhas.push(SEP_RELATORIO)
-linhas.push("TAP TEMPO TRAINER — RELATÓRIO DE SESSÃO")
-linhas.push(SEP_RELATORIO)
-linhas.push("Gerado em: " + agora.toLocaleString("pt-BR"))
-linhas.push("")
 
 linhas.push(TRACO_RELATORIO)
 linhas.push("RESUMO")
@@ -6831,6 +7018,8 @@ linhas.push(
 })
 linhas.push("")
 
+}   // temTaps
+
 if(sessionHistory.length > 0){
 
 linhas.push(TRACO_RELATORIO)
@@ -6884,7 +7073,7 @@ a.href = url
 a.download = "tap_tempo_relatorio_" + agora.toISOString().slice(0,19).replace(/[:T]/g,"-") + ".txt"
 a.click()
 
-URL.revokeObjectURL(url)
+setTimeout(()=> URL.revokeObjectURL(url), 4000)   // v24.0 — soltar na hora pode cancelar o download em alguns celulares
 
 }
 
@@ -6895,6 +7084,8 @@ RESET
 function reset(){
 
 recNoReset()   // v22.0
+/* v24.0 — o RESET (na tela, nas setas ou no pé, segurando o pedal) também para e salva a escuta contínua */
+if(ouvSessao && ouvSessao.continuo) ouvParar("RESET")
 
 /*
 v20.0 — resetar pelo pé é PISAR e segurar, e essa pisada, vinda depois de
@@ -6960,32 +7151,25 @@ mostrarNota(notaSessao, mudosFugas)   // v20.0
 
 }
 
-cancelScheduled()
+cancelScheduled(true)   // v24.0: cala também o clique que está soando
 
 metronomeRunning = false
 calibrating = false
 calibrateBtn.innerText = "Calibrar"
 
-/* recria o contexto para matar qualquer cauda de áudio */
-try{ audioCtx.close() }catch(e){}
-audioCtx = new (window.AudioContext || window.webkitAudioContext)()
-
 /*
-O contexto NOVO precisa ser retomado explicitamente.
+v24.0 — O MESMO ÁUDIO CONTINUA ABERTO.
 
-Ele só nasce ativo se for criado durante um gesto do usuário
-na própria página. Pelo dedo na tela ou pela seta do pedal
-HID isso acontece sozinho — mas um RST que chega pelo
-Bluetooth não é gesto nenhum, e o contexto nascia SUSPENSO:
-o metrônomo ficava mudo até alguém tocar na tela.
+Até a v23.4 cada RESET fechava o AudioContext e abria outro, pra calar
+o que estivesse soando. O cancelScheduled(true), logo acima, já cala
+tudo, inclusive os cliques da calibração. E um contexto novo é um
+risco à toa: ele pode nascer suspenso quando o RESET vem do pedal, que
+pra o navegador não é toque na tela.
 
-O resume() feito no botão Conectar não resolvia, porque
-retoma o contexto ANTIGO, que a linha acima acabou de
-fechar.
-
-Em navegador que exija gesto de verdade a promessa é
-recusada, e aí o comportamento é o de antes — nada piora.
+O resume() fica pelo caso de o sistema ter pausado o áudio. Só abre
+outro se este tiver sido fechado por fora.
 */
+if(audioCtx.state === "closed") audioCtx = new (window.AudioContext || window.webkitAudioContext)()
 try{
 const p = audioCtx.resume()
 if(p && p.catch) p.catch(()=>{})
@@ -7030,7 +7214,7 @@ updateSegBar()
 
 apagarPulso()
 
-ctx.clearRect(0,0,canvas.width,canvas.height)
+ctx.clearRect(0,0,telaGrafico.W,telaGrafico.H)
 
 }
 
@@ -8659,10 +8843,10 @@ sincronia com a lista.
 A fórmula é desenhada DENTRO do canvas, no canto superior
 esquerdo, onde o arco do pêndulo nunca chega.
 
-Medido na geometria atual: o arco ocupa de x=188 a x=412 e
-desce a partir de y=25. À esquerda de 188 o canto está
-inteiramente livre, então a fórmula não custa largura
-nenhuma ao pêndulo — nada no layout muda.
+Medido (v24.0, num celular de 360 pontos): o arco, com o peso,
+começa perto de x=95, e a fórmula ocupa até x=62. O canto
+está livre, então a fórmula não custa largura nenhuma ao
+pêndulo — nada no layout muda.
 
 Empilhada sem barra, como numa partitura.
 */
@@ -8761,7 +8945,9 @@ const arquivoBackup      = document.getElementById("arquivoBackup")
 
 salvarBackupBtn.onclick = ()=>{
 
-if(sessionHistory.length === 0 && repertorio.length === 0){
+/* v24.0 — as notas por dia e as abas arrumadas também valem um backup */
+if(sessionHistory.length === 0 && repertorio.length === 0
+&& Object.keys(notasDia).length === 0 && Object.keys(minhasAbas).length === 0){
 alert("Não há nada salvo para incluir no backup.")
 return
 }
@@ -8794,7 +8980,7 @@ a.download = "tap_tempo_backup_"
 + new Date().toISOString().slice(0,19).replace(/[:T]/g,"-") + ".json"
 a.click()
 
-URL.revokeObjectURL(url)
+setTimeout(()=> URL.revokeObjectURL(url), 4000)   // v24.0 — soltar na hora pode cancelar o download em alguns celulares
 
 }
 
@@ -8822,10 +9008,10 @@ alert("Arquivo inválido: não é um backup do Tap Tempo Trainer.")
 return
 }
 
-const temSessoes = Array.isArray(pacote.sessoes)
-const temRepertorio = Array.isArray(pacote.repertorio)
+const temSessoes = !!pacote && Array.isArray(pacote.sessoes)
+const temRepertorio = !!pacote && Array.isArray(pacote.repertorio)
 
-if(!pacote || (!temSessoes && !temRepertorio)){
+if(!temSessoes && !temRepertorio){
 alert("Arquivo inválido: não encontrei sessões nem repertório dentro dele.")
 return
 }
@@ -8857,7 +9043,7 @@ Agora as duas listas são preparadas primeiro; a gravação só
 começa quando não há mais como falhar.
 */
 const sessoesNovas = temSessoes
-? pacote.sessoes.filter(v => v && typeof v === "object")
+? normalizarSessoes(pacote.sessoes)   // v24.0 — antes, qualquer objeto entrava
 : null
 
 const repertorioNovo = temRepertorio
@@ -8870,7 +9056,8 @@ if(sessoesNovas){
 sessionHistory = somar
 ? sessionHistory.concat(sessoesNovas)
 : sessoesNovas
-partes.push(sessoesNovas.length + " sessão(ões)")
+const fora = pacote.sessoes.length - sessoesNovas.length
+partes.push(sessoesNovas.length + " sessão(ões)" + (fora ? " (" + fora + " sem andamento ficaram de fora)" : ""))
 }
 
 if(repertorioNovo){
@@ -9376,9 +9563,10 @@ holdTelaCancelar()
 ouvHoldArmar()   // v23.2 — segurar o TAP para o Ouvir BPM contínuo
 if(calibrating) return   // v17.0 — na calibração o TAP é só calibração
 if(mudosRodando()) return   // v20.0
-holdGestoDoZero = !!zerada
+holdGestoDoZero = !!zerada && !ouvLigado()   // v24.0 — com o Ouvir BPM ligado, segurar o TAP é dele: o gesto de 1 s não troca o modo hold
 /* o hold de 0,3 s: com o modo hold, liga a página; sem ele, só larga o pedal (v16.4) */
-if(modoHold || btTapTempoAtivo()) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
+/* v24.0 — se este hold é o que para o Ouvir BPM, ele só para: não liga o metrônomo nem larga o pedal */
+if(ouvHoldTimer === null && (modoHold || btTapTempoAtivo())) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
 /* v17.1 — o gesto de 1 s, só com a página zerada */
 if(holdGestoDoZero) holdModoTimer = setTimeout(holdModoAlternar, HOLD_MODO_MS)
 }
@@ -9418,8 +9606,14 @@ return
 const pos = ultimaPosNoCompasso
 if(btTapTempoAtivo() && !mudosAtivo){
 if(sincOffset === null){
-btEstado("acertando o relógio com o pedal — segure de novo daqui a pouco", "erro")
 sincRajada()
+if(!modoHold){
+btEstado("acertando o relógio com o pedal — segure de novo daqui a pouco", "erro")
+return
+}
+/* v24.0 — com o modo hold, a página não fica esperando o pedal */
+btEstado("acertando o relógio com o pedal: desta vez só a página toca", "erro")
+iniciarPeloHold(pos)
 return
 }
 const intervaloUs = Math.round(60000000 / bpmMetronome)
@@ -9505,6 +9699,9 @@ tapButton.classList.toggle("fora", ultimoTapFora)
 tapButton.classList.toggle("buzina", buzina)
 tapButton.classList.add("active")
 })
+
+/* v24.0 — o toque longo do Android não abre menu no meio do hold */
+tapButton.addEventListener("contextmenu", e => e.preventDefault())
 
 tapButton.addEventListener("pointerup",   ()=>{ holdTelaCancelar(); tapButton.classList.remove("active","fora","buzina") })
 tapButton.addEventListener("pointerleave",()=>{ holdTelaCancelar(); tapButton.classList.remove("active","fora","buzina") })
@@ -9824,6 +10021,7 @@ if(isFinite(ancora) && isFinite(intervaloUs)) sincAoGrade(ancora, intervaloUs)
 }else if(linha === "TAPTEMPO=1"){
 /* v16.3 — firmware v51.4+: o pedal conversa com a página no MN e no FR */
 btTapTempoOk = true
+sincAjeitarPings()   // v24.0 — o hold precisa do relógio
 btMostrarConectado()
 }else if(/^C(00|01|10|11)( |$)/.test(linha)){
 /* v16.3 — o modo do pedal (vem no "E?" e a cada troca de modo). Fora do MN
@@ -9838,6 +10036,7 @@ if(btTapTempoOk && m !== "MN" && m !== "FR"){
 btPedalLargadoPelaPagina = false
 if(sincTocando || sincAguardandoLargada === true) sincSairDeFase()
 }
+sincAjeitarPings()   // v24.0
 if(antes !== m) btMostrarConectado()
 }else if(/^RF[12]=\d+ /.test(linha)){
 /* v17.4 — o ritmo de um pedal do FR (StompBox v59.0+): "RF1=1 VANEIRA" */
@@ -9914,6 +10113,16 @@ btConectarBtn.classList.remove("on")
 if(btDesconexaoPedida){
 btDesconexaoPedida = false
 btReconectando = false
+/* v24.0 — desconectou pelo botão: esquece o aparelho, pra o próximo
+   "Conectar" deixar escolher o outro pedal (antes, só recarregando a
+   página). Numa queda de sinal ele continua guardado e reconecta sozinho */
+if(btDispositivo){
+try{ btDispositivo.removeEventListener("gattserverdisconnected", btAoDesconectar) }catch(e){}
+btDispositivo = null
+}
+btRx = null
+btPedalBpm = null
+btPinBloqueado = false
 btEstado("desconectado")
 return
 }
@@ -9967,8 +10176,8 @@ btReconectando = false
 
 async function btConectar(){
 
-/* o toque é o gesto que destrava o áudio: o reset() recria o
-   AudioContext, e um evento de Bluetooth não conta como gesto */
+/* o toque é o gesto que destrava o áudio: um evento de Bluetooth não
+   conta como gesto */
 try{ audioCtx.resume() }catch(e){}
 
 if(btDispositivo && btDispositivo.gatt.connected){
@@ -10158,8 +10367,25 @@ return perfParaCtx(tPedal - sincOffset) + sincAjusteS()
 /* o instante do envio é anotado DENTRO da fila, na hora em que a
    escrita sai de fato — e não quando o PING entra na fila, senão o
    tempo parado na fila contaria como ida e volta */
+/*
+v24.0 — QUEM PRECISA DO RELÓGIO DO PEDAL. A sincronia ("Tocar em fase com
+o pedal") e também o HOLD: a largada vai com a hora marcada no relógio do
+pedal ("G âncora intervalo"). Até a v23.4 só a sincronia mandava PING, e
+com ela desligada (como vem de fábrica) o hold dizia "acertando o relógio"
+pra sempre e não largava nada.
+*/
+function sincPrecisaRelogio(){
+return btConectado() && (sincLigada() || btTapTempoAtivo())
+}
+
+/* liga ou desliga os PINGs quando a necessidade muda (o pedal se apresentou, trocou de modo, a caixa mudou) */
+function sincAjeitarPings(){
+if(!sincPrecisaRelogio()) sincPararPings()
+else if(sincTimerPeriodo === null) sincIniciarPings()
+}
+
 function sincPing(){
-if(!btConectado() || !sincLigada()) return
+if(!sincPrecisaRelogio()) return
 if(sincPingEm !== null && performance.now() - sincPingEm < 1000) return
 const dados = btCodificador.encode("PING")
 btFila = btFila.then(()=>{
@@ -10179,7 +10405,7 @@ setTimeout(sincPing, i * BT_PING_RAJADA_MS)
 
 function sincIniciarPings(){
 sincPararPings()
-if(!btConectado() || !sincLigada()) return
+if(!sincPrecisaRelogio()) return   // v24.0: ou o hold
 sincRajada()
 sincTimerPeriodo = setInterval(sincPing, BT_PING_PERIODO_MS)
 }
@@ -10219,7 +10445,9 @@ sincMostrar()
 /* --- grade -------------------------------------------------------- */
 
 function sincAoGrade(ancora, intervaloUs){
-if(!(intervaloUs > 0)) return
+/* v24.0 — só andamento que a página toca (20 a 400 BPM, com uma folga). Um
+   intervalo de 0,5 ms viraria 120.000 BPM e o agendador travaria a aba */
+if(!(intervaloUs >= 140000 && intervaloUs <= 3100000)) return
 sincGrade = { ancora: ancora, intervaloMs: intervaloUs / 1000 }
 /* v14.0 — a grade chegou: os planos B do ▶ e do +/− não disparam mais.
    As flags de espera ficam até a página entrar na grade de fato. */
@@ -10497,7 +10725,7 @@ sincIniciarPings()
    v14.1 — pros dois pedais (ver btLigarGatt) */
 if(btConectado()) btEnviar("E?")
 }else{
-sincPararPings()
+sincAjeitarPings()   // v24.0 — os PINGs continuam se o hold precisa do relógio
 sincSairDeFase()
 }
 sincMostrar()
@@ -10682,9 +10910,50 @@ gravar(CHAVE_REPERTORIO, JSON.stringify(repertorio))
 }
 
 /*
+v24.0 — A ORDEM DA LISTA: por nome (de fábrica), BPM ou compasso, tocando
+no título da coluna; tocar de novo inverte. Vale pras duas janelas, fica
+guardada, e é também a ordem da próxima música no Modo Palco e na troca
+pelo pé: a próxima é sempre a de baixo na lista.
+*/
+const CHAVE_ORDEM_REP = "tapTempoTrainer.repertorio.ordem"
+const REP_COLUNAS = [["nome", "Nome"], ["bpm", "BPM"], ["compasso", "Compasso"]]
+let repOrdem = { por: "nome", desce: false }
+
+try{
+const g = JSON.parse(localStorage.getItem(CHAVE_ORDEM_REP) || "null")
+if(g && REP_COLUNAS.some(c => c[0] === g.por)) repOrdem = { por: g.por, desce: g.desce === true }
+}catch(e){}
+
+/* compasso como número: 2/4 antes de 3/4, 6/8 antes de 12/8; sem compasso, no fim */
+function valorDoCompasso(texto){
+const m = /^(\d+)\s*\/\s*(\d+)/.exec(String(texto || ""))
+return m ? Number(m[1]) * 100 + Number(m[2]) : null
+}
+
+function compararMusicas(a, b){
+
+const nome = ()=> String((a && a.nome) || "").localeCompare(
+String((b && b.nome) || ""), "pt-BR", {sensitivity:"base", numeric:true})
+
+const sinal = repOrdem.desce ? -1 : 1
+
+if(repOrdem.por === "nome") return sinal * nome()
+
+const valor = m => repOrdem.por === "bpm" ? (Number(m && m.bpm) || null) : valorDoCompasso(m && m.compasso)
+const x = valor(a), y = valor(b)
+
+/* quem não tem valor vai pro fim nos dois sentidos */
+if(x === null || y === null) return x === y ? nome() : (x === null ? 1 : -1)
+
+return sinal * (x - y) || nome()
+
+}
+
+/*
 Ordem alfabética de verdade: localeCompare com sensibilidade
 "base" ignora acento e maiúscula, então "Água" cai junto de
-"Agua" e "asa" não vai parar depois de "Zebra".
+"Agua" e "asa" não vai parar depois de "Zebra". Com numeric,
+"Música 2" vem antes de "Música 10" (v24.0).
 */
 function ordenarRepertorio(){
 
@@ -10693,9 +10962,38 @@ String() nos dois lados: mesmo com a normalização na entrada,
 a ordenação roda sobre a lista viva, e um item estranho aqui
 derrubaria a janela inteira em vez de só sair fora de ordem.
 */
-repertorio.sort((a,b)=>
-String((a && a.nome) || "").localeCompare(
-String((b && b.nome) || ""), "pt-BR", {sensitivity:"base"}))
+repertorio.sort(compararMusicas)
+
+}
+
+/* os títulos das colunas, em cima da lista */
+function desenharOrdem(container){
+
+container.hidden = repertorio.length < 2
+container.innerHTML = ""
+
+REP_COLUNAS.forEach(([por, rotulo])=>{
+
+const ativa = repOrdem.por === por
+const b = document.createElement("button")
+b.type = "button"
+b.className = "repOrdem" + (ativa ? " ativa" : "")
+b.setAttribute("data-por", por)
+b.setAttribute("aria-pressed", ativa ? "true" : "false")
+b.title = "Ordenar por " + rotulo.toLowerCase() + (ativa ? " (toque pra inverter)" : "")
+b.textContent = rotulo + (ativa ? (repOrdem.desce ? " \u25bc" : " \u25b2") : "")
+
+b.onclick = ()=>{
+repOrdem = { por: por, desce: ativa ? !repOrdem.desce : false }
+gravar(CHAVE_ORDEM_REP, JSON.stringify(repOrdem))
+ordenarRepertorio()
+desenharRepertorio()
+desenharGerenciar()
+}
+
+container.appendChild(b)
+
+})
 
 }
 
@@ -10836,6 +11134,8 @@ container.appendChild(linha)
 
 function desenharRepertorio(){
 
+desenharOrdem(document.getElementById("repertorioOrdem"))   // v24.0
+
 desenharListaEm(repertorioLista, repertorioFiltro.value, {
 aoClicar: aplicarMusica
 })
@@ -10843,6 +11143,8 @@ aoClicar: aplicarMusica
 }
 
 function desenharGerenciar(){
+
+desenharOrdem(document.getElementById("gerenciarOrdem"))   // v24.0
 
 desenharListaEm(gerenciarLista, gerenciarFiltro.value, {
 comRemover: true
@@ -11219,7 +11521,7 @@ a.download = "repertorio_"
 + new Date().toISOString().slice(0,10) + ".csv"
 a.click()
 
-URL.revokeObjectURL(url)
+setTimeout(()=> URL.revokeObjectURL(url), 4000)   // v24.0 — soltar na hora pode cancelar o download em alguns celulares
 
 }
 
@@ -11363,24 +11665,37 @@ return { ini:ini, fim:fim, passo:pas, compassos:comp }
 
 }
 
+/*
+v24.0 — é chamada também a cada 120 ms com o exercício ligado: até a v23.4
+só ao mexer nos campos, e a linha ficava em "parado" com o metrônomo
+tocando e subindo. Por isso só escreve na tela quando o texto muda.
+*/
+let estudoStatusTxt = null
+
+function estudoEscrever(html){
+if(html === estudoStatusTxt) return
+estudoStatusTxt = html
+estudoStatus.innerHTML = html
+}
+
 function atualizarStatusEstudo(){
 
 if(!estudoAtivo){
-estudoStatus.innerHTML = ""
+estudoEscrever("")
 return
 }
 
 /* em fase com o pedal o exercício está em espera; avisar é melhor
    do que deixar o usuário achar que ele parou de funcionar */
 if(sincTocando){
-estudoStatus.innerHTML = "em espera \u2014 a p\u00e1gina est\u00e1 em fase com o pedal"
+estudoEscrever("em espera \u2014 a p\u00e1gina est\u00e1 em fase com o pedal")
 return
 }
 
 const e = lerEstudo()
 
 if(bpmMetronome >= e.fim){
-estudoStatus.innerHTML = "<b>" + e.fim + " BPM</b> \u2014 chegou ao final"
+estudoEscrever("<b>" + e.fim + " BPM</b> \u2014 chegou ao final")
 return
 }
 
@@ -11389,12 +11704,14 @@ const decorridos = Math.max(0, beatCounter - estudoDegrauEm)
 const faltam = Math.max(0, e.compassos - Math.floor(decorridos / porCompasso))
 
 const proximo = Math.min(e.fim, bpmMetronome + e.passo)
+/* depois de um tap o andamento é quebrado: uma casa basta */
+const curto = v => String(Math.round(v * 10) / 10).replace(".", ",")
 
-estudoStatus.innerHTML = "<b>" + bpmMetronome + " BPM</b>"
-+ " \u2192 " + proximo
+estudoEscrever("<b>" + curto(bpmMetronome) + " BPM</b>"
++ " \u2192 " + curto(proximo)
 + (metronomeRunning
-? "  \u00b7  em " + faltam + " compasso" + (faltam === 1 ? "" : "s")
-: "  \u00b7  parado")
+? "  \u00b7  " + (faltam > 0 ? "em " + faltam + " compasso" + (faltam === 1 ? "" : "s") : "agora")
+: "  \u00b7  parado"))
 
 }
 
@@ -12025,7 +12342,7 @@ return musicaAtual === null ? -1 : repertorio.findIndex(m => chaveDaMusica(m) ==
 }
 
 /*
-Na ordem da lista (alfabética), dando a volta no fim. Trocar PARA o que
+Na ordem da lista (a que estiver escolhida no repertório), dando a volta no fim. Trocar PARA o que
 estiver tocando e deixa a nova armada: escolher é preparar, não dar
 partida, como no repertório.
 */
@@ -12237,6 +12554,7 @@ btTapLocal()
 holdTelaArmar(zerada)
 palcoTap.classList.add("active")
 })
+palcoTap.addEventListener("contextmenu", e => e.preventDefault())   // v24.0
 ;["pointerup", "pointerleave", "pointercancel"].forEach(t => palcoTap.addEventListener(t, ()=>{
 holdTelaCancelar()
 palcoTap.classList.remove("active")
@@ -12305,20 +12623,35 @@ O compasso personalizado não existe na lista ao abrir: se o
 salvo era um, a opção reservada é reconstruída antes de
 tentar selecioná-la.
 */
-if(prefs.compassoTexto && prefs.compassoPersonalizado){
-optPersonalizado.value = prefs.compasso
+/*
+v24.0 — a marca "data-personalizado" volta junto: sem ela, ao salvar de
+novo, o compasso deixava de ser personalizado e sumia na segunda abertura.
+E ele é escolhido pela própria opção, não pelo rótulo: um 7/8 em 3+2+2 caía
+no 7/8 da lista, que é 2+2+3.
+
+Um rótulo n/d que não existe na lista também é um personalizado: é o que a
+v23.4 deixou guardado sem a marca.
+*/
+const naLista = Array.from(meterSelect.options).some(o => o !== optPersonalizado && o.text === prefs.compassoTexto)
+const numPers = parseInt(prefs.compasso, 10)
+const ehPersonalizado = !!prefs.compassoTexto && numPers >= 1 && numPers <= 16
+&& (prefs.compassoPersonalizado === true || (!naLista && /^\d+\/\S+$/.test(prefs.compassoTexto)))
+
+if(ehPersonalizado){
+optPersonalizado.value = String(numPers)
 optPersonalizado.text = prefs.compassoTexto
 optPersonalizado.classList.remove("oculta")
-if(prefs.compassoGrupos){
-optPersonalizado.setAttribute("data-composto", prefs.compassoGrupos)
-}
-}
-
+optPersonalizado.setAttribute("data-personalizado", "1")
+if(prefs.compassoGrupos) optPersonalizado.setAttribute("data-composto", prefs.compassoGrupos)
+else optPersonalizado.removeAttribute("data-composto")
+meterSelect.selectedIndex = optPersonalizado.index
+}else{
 /* casa pelo rótulo, não pelo índice: a lista pode mudar de ordem */
 for(let i = 0; i < meterSelect.options.length; i++){
 if(meterSelect.options[i].text === prefs.compassoTexto){
 meterSelect.selectedIndex = i
 break
+}
 }
 }
 
@@ -12464,11 +12797,13 @@ const painelRec    = document.getElementById("painelRecShow")
 const recChk       = document.getElementById("recChk")
 const recCaudaEl   = document.getElementById("recCauda")
 const recMicSel    = document.getElementById("recMic")
+const recMicSels   = [recMicSel, document.getElementById("ouvMic")]   // v24.0 — a mesma escolha, no RecShow e no Ouvir BPM
 const recStatusEl  = document.getElementById("recStatus")
 const recPararBt   = document.getElementById("recParar")
 const recPlayerEl  = document.getElementById("recPlayer")
 const recTituloEl  = document.getElementById("recTitulo")
 const recOnda      = document.getElementById("recOnda")
+const telaOnda     = telaCriar(recOnda, ()=> recDesenharOnda())   // v24.0
 const recTocarBt   = document.getElementById("recTocar")
 const recTempoEl   = document.getElementById("recTempo")
 const recCliqueBt  = document.getElementById("recClique")
@@ -12587,14 +12922,24 @@ recMudo.connect(recCtx.destination)
 
 if(recCtx.audioWorklet && window.AudioWorkletNode){
 const url = URL.createObjectURL(new Blob([REC_WORKLET], { type:"application/javascript" }))
+try{
 await recCtx.audioWorklet.addModule(url)
+/* v24.0 — desligou, ou trocou de microfone, enquanto carregava */
+if(recStream !== stream || !recCtx){ stream.getTracks().forEach(t => t.stop()); return }
 recNo = new AudioWorkletNode(recCtx, "recshow-captura", {
 numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[1],
 processorOptions:{ bloco: 128 * 8 * recFator }
 })
 recNo.port.onmessage = e => recReceber(e.data.quadro, e.data.dados)
-}else{
-/* reserva, pra navegador sem AudioWorklet */
+}catch(e){
+if(recStream !== stream || !recCtx) return
+recNo = null   // v24.0 — o navegador recusou o Worklet: vai pela reserva
+}finally{
+URL.revokeObjectURL(url)
+}
+}
+if(!recNo){
+/* reserva, pra navegador sem AudioWorklet (ou que o recusou) */
 recNo = recCtx.createScriptProcessor(4096, 1, 1)
 recNo.onaudioprocess = e => {
 const d = e.inputBuffer.getChannelData(0)
@@ -12660,20 +13005,22 @@ async function recListarMics(){
 if(!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return
 let lista = []
 try{ lista = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "audioinput") }catch(e){ return }
-recMicSel.innerHTML = ""
+recMicSels.forEach(sel =>{
+sel.innerHTML = ""
 const padrao = document.createElement("option")
 padrao.value = ""
 padrao.textContent = "Padrão do aparelho"
-recMicSel.appendChild(padrao)
+sel.appendChild(padrao)
 lista.forEach((d, i)=>{
 if(!d.deviceId || d.deviceId === "default") return
 const o = document.createElement("option")
 o.value = d.deviceId
 o.textContent = d.label || ("Microfone " + (i + 1))
-recMicSel.appendChild(o)
+sel.appendChild(o)
 })
-recMicSel.value = recCfg.mic
-if(recMicSel.value !== recCfg.mic) recMicSel.value = ""
+sel.value = recCfg.mic
+if(sel.value !== recCfg.mic) sel.value = ""
+})
 }
 
 /* ---------- o som que chega ---------- */
@@ -13115,7 +13462,7 @@ const g = recAtual
 const c = recOnda.getContext("2d")
 if(!g || !c) return
 
-const W = recOnda.width, H = recOnda.height
+const W = telaOnda.W, H = telaOnda.H
 c.clearRect(0, 0, W, H)
 const x = s => s / g.dur * W
 
@@ -13333,6 +13680,7 @@ if(ouvSessao) ouvParar("ligou o RecShow")   // v23.2: o que já tinha vai pro hi
 ouvCfg.ligado = false
 ouvSalvarCfg()
 ouvEscuta = null
+ouvVisorDevolver()   // v24.0 — o visor volta a ser do metrônomo
 ouvDesenhar()
 }
 recChk.blur()   // com o foco num campo, as setas do pedal HID não contam
@@ -13359,16 +13707,20 @@ recCaudaEl.blur()
 recDesenhar()
 }
 
-recMicSel.onchange = async ()=>{
-recCfg.mic = recMicSel.value
+/* v24.0 — escolher num dos dois painéis vale pros dois; com o Ouvir BPM ligado, também troca na hora */
+function recTrocarMic(sel){
+recCfg.mic = sel.value
 recSalvarCfg()
-recMicSel.blur()
-if(!recCfg.ligado) return
-/* troca o microfone; a gravação em andamento fecha aqui */
+recMicSels.forEach(x =>{ if(x !== sel) x.value = recCfg.mic })
+sel.blur()
+if(!recCfg.ligado && !ouvLigado()) return
+/* troca o microfone; a gravação e a escuta em andamento fecham aqui */
 if(recTake) recFinalizar(performance.now())
+if(ouvSessao) ouvParar("trocou o microfone")
 recFecharMic()
 recAbrirMic()
 }
+recMicSels.forEach(sel =>{ sel.onchange = ()=> recTrocarMic(sel) })
 
 recPararBt.onclick = ()=>{
 recFinalizar(performance.now())
@@ -13437,8 +13789,6 @@ O QUE MOSTRA
 Roda num Worker, fora da página: o metrônomo e o pedal não sentem.
 Num computador, 5 min de gravação levam uns 2 s; no celular, mais.
 */
-
-const REC_BPM_VERSAO = 3
 
 function recBpmFft(re, im){
 const n = re.length
@@ -13693,7 +14043,8 @@ const passo = Math.round(PASSO_S * fps)
 const inicios = []
 for(let a = 0; a + jan <= n; a += passo) inicios.push(a)
 if(!inicios.length) inicios.push(0)
-const acs = inicios.map(a => recBpmAutocorr(o, a, Math.min(n, a + jan), lagMax))
+const lag4 = Math.min(jan - 50, Math.ceil(4 * 60 * fps / BPM_MIN) + 2)   // v24.0 — as pistas do nível vão até 4 tempos: uma conta só serve às duas
+const acs = inicios.map(a => recBpmAutocorr(o, a, Math.min(n, a + jan), Math.max(lagMax, lag4)))
 const notas = acs.map(r => grade.map(b => recBpmNota(r, fps, b)))
 const W = notas.length
 
@@ -13708,10 +14059,8 @@ if(!picos.length) return res
 picos.sort((a, b) => geral[b] - geral[a])
 
 /* a repetição média da curva, até 4 tempos do andamento mais lento */
-const lag4 = Math.min(jan - 50, Math.ceil(4 * 60 * fps / BPM_MIN) + 2)
 const rep = new Float64Array(lag4 + 1)
-inicios.forEach(a =>{
-const r = recBpmAutocorr(o, a, Math.min(n, a + jan), lag4)
+acs.forEach(r =>{
 for(let L = 0; L <= lag4; L++) rep[L] += r[L] / inicios.length
 })
 
@@ -14189,11 +14538,13 @@ const guia = bpmTaps || s.guia
 const meio = ((e.ini + fim) / 2 - s.ini) / 1000   // o meio da escuta, em s desde o começo da sessão
 s.pendentes++
 if(!s.continuo) ouvCalculando = true
+const trocaAntes = s.troca || 1
 ouvDesenhar()
 
 bpmCalcular(som, recTaxa, bpmTaps ? tapsMs : [], guia).then(r =>{
 s.pendentes--
 if(!s.continuo) ouvCalculando = false
+r = ouvNoNivelTrocado(r, (s.troca || 1) / trocaAntes, s.guia)
 if(r && !r.erro){
 const j = { t: meio, bpm: r.bpm, alternativa: r.alternativa, relacao: r.relacao, nitidez: r.nitidez, taps: bpmTaps, batidas: (r.batidas || []).length, num: e.num }
 s.janelas.push(j)
@@ -14209,6 +14560,21 @@ ouvTalvezSalvar()
 ouvDesenhar()
 })
 
+}
+
+/*
+v24.0 — "Trocar" no meio de uma conta. O Worker começou com o guia antigo e
+devolve o número no nível de antes; sem isto, a escuta entrava trocada na
+sessão e levava o guia de volta. k é quanto o nível mudou desde que a conta
+começou; só converte se isso deixar o número mais perto do guia de agora.
+*/
+function ouvNoNivelTrocado(r, k, guia){
+if(!r || r.erro || !r.bpm || !guia || Math.abs(Math.log(k)) < 0.01) return r
+const longe = v => Math.abs(Math.log(v / guia))
+if(longe(r.bpm * k) >= longe(r.bpm)) return r
+const volta = [[2, "dobro"], [0.5, "metade"], [1.5, "3/2"], [2 / 3, "2/3"], [3, "triplo"], [1 / 3, "1/3"]]
+.find(x => Math.abs(Math.log(x[0] * k)) < 0.05)
+return Object.assign({}, r, { bpm: r.bpm * k, alternativa: r.bpm, relacao: volta ? volta[1] : r.relacao })
 }
 
 /* para a sessão: o hold, o botão, desligar o modo, ligar o RecShow */
@@ -14489,6 +14855,7 @@ if(qual === "outro") ouvTrocarBt.onclick()
 ouvEscolhido = true
 const b = Math.round(ouvNumeros(ouvResultado).bpm)
 aplicarBpm(b)
+btEnviarBpm(b)   // v24.0 — e arma o pedal, como quando você digita
 ouvAvisoTxt = "Escolhido " + b + ": foi pro metrônomo."
 ouvVisor()
 ouvDesenhar()
@@ -14571,6 +14938,7 @@ const r = ouvResultado
 if(!r || !r.bpm) return
 const b = Math.round(ouvNumeros(r).bpm)
 aplicarBpm(b)
+btEnviarBpm(b)   // v24.0
 ouvAvisoTxt = "Pus " + b + " no metrônomo."
 ouvUsarBt.blur()
 ouvDesenhar()
@@ -14591,6 +14959,7 @@ j.alternativa = antes
 j.relacao = OUV_TROCA[j.relacao] || j.relacao
 })
 if(s.guia) s.guia *= k
+s.troca = (s.troca || 1) * k   // v24.0 — pra conta que ainda está no Worker
 ouvResultado = Object.assign({}, r, { bpm: r.alternativa, alternativa: r.bpm, relacao: OUV_TROCA[r.relacao] || r.relacao, mostrandoAlt: false })
 }else if(((r.sessao && r.sessao.salva) || r.salva) && sessionHistory.includes((r.sessao && r.sessao.salva) || r.salva)){
 /* a sessão já salva troca junto, pra o histórico dizer o mesmo que a tela */
