@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v23.0</title>
+<title>Tap Tempo Trainer v23.1</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2869,6 +2869,106 @@ white-space:normal;
 #recStatus.erro{ color:#d07070; }
 
 #recParar{ display:none; }
+
+/*
+v23.1 — OUVIR BPM NO VOLANTE
+
+Com o Ouvir BPM ligado, o meio do TAP mostra o modo, no mesmo lugar
+do botão de rec do RecShow (os dois não ficam ligados juntos):
+
+  BPM        pronto: um toque ouve a música
+  8          ouvindo: os segundos que faltam, e um anel azul que
+             esvazia (azul, e não vermelho: não está gravando)
+  ···        calculando
+  121        o BPM achado, até o próximo toque
+
+Sem piscar e sem movimento, por causa da tela escura.
+*/
+#tap.ouvir #recMarca{ display:flex; }
+
+#tap.ouvir #tapRotulo{
+position:absolute;
+top:9%;
+left:0;
+right:0;
+font-size:12px;
+letter-spacing:3px;
+color:#8a8a8a;
+}
+
+#tap.ouvir #recPonto{ display:none; }
+
+#tap.ouvirEscutando #recTexto{
+font-size:16px;
+letter-spacing:1px;
+color:#d6d6d6;
+}
+
+#tap.ouvirPronto #recTexto{
+font-size:20px;
+letter-spacing:0;
+color:#e0e0e0;
+}
+
+#tap.ouvir #recMarca::before{
+background:conic-gradient(#5a8cc8 calc(var(--resta) * 360deg), transparent 0);
+}
+
+#tap.ouvirEscutando #recMarca::before{ opacity:.85; }
+
+#tap.ouvirErro #recTexto{ color:#a05050; }
+
+/* no AUTO: pequeno, embaixo da buzina */
+#tap.auto.ouvir #recMarca{
+width:auto;
+height:auto;
+top:auto;
+bottom:8%;
+transform:translateX(-50%);
+flex-direction:row;
+gap:4px;
+background:none;
+border:0;
+box-shadow:none;
+}
+
+#tap.auto.ouvir #recTexto{ font-size:10px; letter-spacing:1px; }
+#tap.auto.ouvir #recMarca::before{ display:none; }
+
+/* o painel */
+#ouvCampos{ display:none; }
+#painelOuvirBpm.ligado #ouvCampos{ display:block; }
+
+#ouvStatus{
+font-size:12px;
+color:var(--dim);
+white-space:normal;
+}
+
+#ouvStatus.gravando{ color:#d6d6d6; }
+#ouvStatus.erro{ color:#d07070; }
+
+#ouvResultado{
+margin-top:8px;
+padding-top:8px;
+border-top:1px solid var(--line);
+}
+
+#ouvNumero{
+font-size:30px;
+line-height:1.1;
+color:#e0e0e0;
+font-variant-numeric:tabular-nums;
+}
+
+#ouvNumero small{ font-size:13px; color:var(--dim); letter-spacing:1px; }
+#ouvNumero .dim{ font-size:16px; color:var(--dim); }
+
+#ouvDetalhe{
+font-size:12px;
+color:var(--dim);
+margin-top:4px;
+}
 #painelRecShow.gravando #recParar{ display:inline-block; }
 
 #recPlayer{
@@ -2887,33 +2987,6 @@ display:block;
 color:var(--dim);
 font-size:11px;
 }
-
-/*
-v23.0 — O BPM DA GRAVAÇÃO, embaixo do título do player.
-A diferença pros taps ganha um tom discreto (tela escura):
-até 1 BPM verde apagado, até 3 amarelo apagado, mais que isso
-vermelho apagado. As batidas que a página achou aparecem como
-riscos curtos no alto da onda, em azul apagado.
-*/
-#recBpmLinha{
-font-size:13px;
-margin:-2px 0 6px;
-font-variant-numeric:tabular-nums;
-}
-
-#recBpmLinha b{ font-weight:600; color:#e0e0e0; }
-
-#recBpmLinha small{
-display:block;
-color:var(--dim);
-font-size:11px;
-margin-top:2px;
-}
-
-#recBpmLinha .dim{ color:var(--dim); }
-#recBpmLinha .perto{ color:#7fbf8f; }
-#recBpmLinha .medio{ color:#c9b25a; }
-#recBpmLinha .longe{ color:#d07070; }
 
 #recOnda{
 display:block;
@@ -3360,7 +3433,6 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <div id="recPlayer" hidden>
 <div id="recTitulo"></div>
-<div id="recBpmLinha" title="A diferença é a gravação menos os taps: + quer dizer que a gravação estava mais rápida que os seus taps"></div>
 <canvas id="recOnda" width="600" height="90"></canvas>
 <div id="recControles">
 <button id="recTocar" title="Ouvir">&#9654;</button>
@@ -3382,6 +3454,45 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <div id="recResumo"></div>
 <div id="recLista"></div>
+</div>
+
+<!-- ============ OUVIR BPM (v23.1) ============ -->
+
+<div class="panel" id="painelOuvirBpm">
+<div class="eyebrow">Ouvir BPM</div>
+
+<div class="row linhaOpcao">
+<span>Achar o BPM ouvindo a música<small>um toque no TAP ouve a música pelo microfone e mostra o andamento, sem tapear</small></span>
+<label class="switch">
+<input type="checkbox" id="ouvChk">
+<span class="slider"></span>
+</label>
+</div>
+
+<div id="ouvCampos">
+
+<div class="row linhaOpcao">
+<span>Ouvir por<small>depois do toque; os 2 s de antes também contam. O microfone é o escolhido no RecShow</small></span>
+<span class="campoMs">
+<input type="number" id="ouvTempo" min="4" max="30" step="1" value="10">
+<span class="sufixo">s</span>
+</span>
+</div>
+
+<div class="row linhaOpcao">
+<span id="ouvStatus" role="status"></span>
+</div>
+
+<div id="ouvResultado" hidden>
+<div id="ouvNumero"></div>
+<div id="ouvDetalhe"></div>
+<div class="row" style="margin-top:6px">
+<button id="ouvUsar">Pôr no metrônomo</button>
+<button id="ouvTrocar" hidden>Trocar</button>
+</div>
+</div>
+
+</div>
 </div>
 
 <!-- ============ PÁGINA (v21.0) ============ -->
@@ -3710,7 +3821,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 23.0<br>
+Tap Tempo Trainer • Versão 23.1<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -4421,6 +4532,7 @@ setInterval(()=>{
 verificarSilencio()
 atualizarBotaoPlay()
 recVerificar()   // v22.0
+ouvVerificar()   // v23.1
 }, 120)
 
 /*
@@ -9056,6 +9168,7 @@ if(calibrating){
 calibrationTap()
 }else{
 recNoTap()   // v22.0 — o RecShow começa (ou estica) a gravação
+ouvNoTap()   // v23.1 — o Ouvir BPM começa a ouvir
 tap()
 }
 
@@ -12286,7 +12399,6 @@ const recListaEl   = document.getElementById("recLista")
 const recMarcaEl   = document.getElementById("recMarca")
 const recTextoEl   = document.getElementById("recTexto")
 const palcoRecEl   = document.getElementById("palcoRec")
-const recBpmLinhaEl = document.getElementById("recBpmLinha")   // v23.0
 
 let recCfg = { ligado:false, cauda:15, mic:"", ajuste:0, clique:false }
 
@@ -12378,7 +12490,7 @@ stream = await navigator.mediaDevices.getUserMedia({ audio: audio })
 }
 
 /* desligou enquanto o celular pedia a permissão */
-if(!recCfg.ligado || recStream){
+if(!(recCfg.ligado || ouvLigado()) || recStream){   // v23.1: ou o Ouvir BPM
 stream.getTracks().forEach(t => t.stop())
 return
 }
@@ -12515,6 +12627,7 @@ while(recPre.length > 1 && parte.perf - recPre[1].perf >= REC_PRE_MS) recPre.shi
 
 if(recTake) recAnexar(recTake, parte)
 recFechando.forEach(t => recAnexar(t, parte))
+ouvReceber(parte)   // v23.1
 
 recFecharProntas()
 
@@ -12572,7 +12685,6 @@ recComecar(agora)
 recTake.taps.push(agora)
 recTake.ultimoTap = agora
 recAvisoTxt = ""
-recAvisoDe = null   // v23.0
 recDesenhar()
 
 }
@@ -12691,11 +12803,9 @@ item.tamanho = item.wav.size
 
 recItens.unshift(item)
 recGuardar(item)
-recAvisoTxt = recAvisoSalva(item)   // v23.0: depois ganha o BPM da gravação
-recAvisoDe = item.id
+recAvisoTxt = "Gravação salva: " + recMinSeg(item.dur) + (item.bpm ? ", " + item.bpm.toFixed(1).replace(".", ",") + " BPM" : "") + "."
 recDesenharLista()
 recDesenhar()
-recBpmPedir(item, som)   // v23.0: o som vai pro Worker (não é mais usado aqui)
 
 }
 
@@ -12781,10 +12891,417 @@ const salvas = (rq.result || []).filter(g => g && g.wav && isFinite(g.dur) && Ar
 const ids = new Set(recItens.map(g => g.id))
 recItens = recItens.concat(salvas.filter(g => !ids.has(g.id))).sort((a, b) => b.data - a.data)
 recDesenharLista()
-recItens.forEach(g => recBpmPedir(g))   // v23.0: as da v22.0 ganham o BPM da gravação
 }
 }catch(e){}
 }
+
+/* ---------- ouvir ---------- */
+
+let recAtual = null         // a gravação aberta no player
+let recPlayCtx = null
+let recBuffer = null, recBufferDe = null
+let recFonteTocando = null
+let recTocaDesde = 0, recTocaOffset = 0, recPausadoEm = 0
+let recCliques = [], recProximoClique = 0, recTimerCliques = null, recQuadroPlayer = null
+
+const recPos = ()=> recFonteTocando
+? Math.min(recAtual.dur, recTocaOffset + (recPlayCtx.currentTime - recTocaDesde))
+: recPausadoEm
+
+/* os taps desta gravação em segundos, já com o ajuste */
+const recTapsS = g => g.taps.map(ms => (ms + recCfg.ajuste) / 1000)
+
+function recAbrir(g){
+if(recAtual !== g) recParar()
+recAtual = g
+recPausadoEm = 0
+recPlayerEl.hidden = false
+const d = new Date(g.data)
+const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
+let sub = g.taps.length + " taps · " + recMinSeg(g.dur)
+if(g.musica) sub += " · repertório: " + g.musica.nome + (g.musica.bpm ? " (" + g.musica.bpm + ")" : "")
+recTituloEl.innerHTML = escaparHtml(quando + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "")) + "<small>" + escaparHtml(sub) + "</small>"
+recDesenharLista()
+recDesenharOnda()
+}
+
+async function recTocar(desde){
+
+if(!recAtual) return
+const g = recAtual
+
+if(!recPlayCtx) recPlayCtx = new (window.AudioContext || window.webkitAudioContext)()
+try{ await recPlayCtx.resume() }catch(e){}
+
+if(recBufferDe !== g.id){
+try{
+const bytes = await g.wav.arrayBuffer()
+recBuffer = await recPlayCtx.decodeAudioData(bytes)
+recBufferDe = g.id
+}catch(e){
+recAvisoTxt = "Não consegui abrir essa gravação pra ouvir."
+recDesenhar()
+return
+}
+}
+
+if(recAtual !== g) return
+recParar(true)
+
+const inicio = Math.max(0, Math.min(desde, g.dur - 0.05))
+const f = recPlayCtx.createBufferSource()
+f.buffer = recBuffer
+f.connect(recPlayCtx.destination)
+recTocaDesde = recPlayCtx.currentTime + 0.05
+recTocaOffset = inicio
+f.start(recTocaDesde, inicio)
+f.onended = ()=>{ if(recFonteTocando === f){ recFonteTocando = null; recPausadoEm = 0; recPararCliques(); recDesenharOnda() } }
+recFonteTocando = f
+
+recProximoClique = null
+recTimerCliques = setInterval(recAgendarCliques, 50)
+recAgendarCliques()
+recAnimar()
+recDesenharOnda()
+
+}
+
+function recParar(manter){
+if(recFonteTocando){
+const p = recPos()
+const f = recFonteTocando
+recFonteTocando = null
+try{ f.stop() }catch(e){}
+recPausadoEm = p
+}
+recPararCliques()
+recDesenharOnda()
+}
+
+function recPararCliques(){
+if(recTimerCliques !== null){ clearInterval(recTimerCliques); recTimerCliques = null }
+recCliques.forEach(o =>{ try{ o.stop() }catch(e){} })
+recCliques = []
+}
+
+/* a grade dos taps: o andamento médio, ancorado no último tap */
+function recGrade(g){
+if(!g.bpm || g.taps.length < 2) return null
+const t = recTapsS(g)
+return { ancora: t[t.length - 1], iv: 60 / g.bpm, primeiro: t[0] }
+}
+
+function recAgendarCliques(){
+if(!recFonteTocando || !recCfg.clique || !recAtual) return
+const gr = recGrade(recAtual)
+if(!gr) return
+const agora = recPos()
+const ate = agora + 0.3
+let k = recProximoClique
+if(k === null) k = Math.ceil((Math.max(agora, gr.primeiro) - gr.ancora) / gr.iv - 1e-6)
+for(;; k++){
+const t = gr.ancora + k * gr.iv
+if(t > ate || t > recAtual.dur) break
+if(t < agora - 0.005) continue
+const quando = recTocaDesde + (t - recTocaOffset)
+const o = recPlayCtx.createOscillator(), v = recPlayCtx.createGain()
+o.frequency.value = 1500
+v.gain.setValueAtTime(0.35, quando)
+v.gain.exponentialRampToValueAtTime(0.0001, quando + 0.04)
+o.connect(v)
+v.connect(recPlayCtx.destination)
+o.start(quando)
+o.stop(quando + 0.05)
+recCliques.push(o)
+o.onended = ()=>{ const i = recCliques.indexOf(o); if(i >= 0) recCliques.splice(i, 1) }
+}
+recProximoClique = k
+}
+
+function recAnimar(){
+if(recQuadroPlayer !== null) return
+const quadro = ()=>{
+recQuadroPlayer = null
+recDesenharOnda()
+if(recFonteTocando) recQuadroPlayer = requestAnimationFrame(quadro)
+}
+recQuadroPlayer = requestAnimationFrame(quadro)
+}
+
+function recDesenharOnda(){
+
+const g = recAtual
+const c = recOnda.getContext("2d")
+if(!g || !c) return
+
+const W = recOnda.width, H = recOnda.height
+c.clearRect(0, 0, W, H)
+const x = s => s / g.dur * W
+
+/* o trecho dos taps, bem de leve */
+const t = recTapsS(g)
+if(t.length){
+c.fillStyle = "rgba(255,255,255,.04)"
+c.fillRect(x(t[0]), 0, x(t[t.length - 1]) - x(t[0]), H)
+}
+
+/* a onda */
+c.fillStyle = "#4a4a4a"
+const n = g.picos.length
+for(let i = 0; i < n; i++){
+const h = Math.max(1, g.picos[i] / 255 * (H - 8))
+c.fillRect(i / n * W, (H - h) / 2, Math.max(1, W / n), h)
+}
+
+/* o clique por cima, depois do último tap */
+const gr = recCfg.clique ? recGrade(g) : null
+if(gr){
+c.fillStyle = "#6a6a6a"
+for(let s = gr.ancora + gr.iv; s < g.dur; s += gr.iv) c.fillRect(x(s), H - 6, 1, 6)
+}
+
+/* os taps */
+c.fillStyle = corCss("--good", "#00ff88")
+c.globalAlpha = .75
+t.forEach(s =>{ if(s >= 0 && s <= g.dur) c.fillRect(Math.round(x(s)), 0, 1.5, H) })
+c.globalAlpha = 1
+
+/* onde está tocando */
+const p = recPos()
+c.fillStyle = "#fff"
+c.fillRect(Math.round(x(p)), 0, 2, H)
+
+recTocarBt.innerHTML = recFonteTocando ? "&#10074;&#10074;" : "&#9654;"
+recTempoEl.textContent = recMinSeg(p) + " / " + recMinSeg(g.dur)
+
+}
+
+recTocarBt.onclick = ()=>{
+if(recFonteTocando) recParar(true)
+else recTocar(recPausadoEm >= recAtual.dur - 0.1 ? 0 : recPausadoEm)
+}
+
+recOnda.addEventListener("pointerdown", e =>{
+if(!recAtual) return
+const r = recOnda.getBoundingClientRect()
+const s = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))) * recAtual.dur
+if(recFonteTocando) recTocar(s)
+else { recPausadoEm = s; recDesenharOnda() }
+})
+
+recCliqueBt.onclick = ()=>{
+recCfg.clique = !recCfg.clique
+recSalvarCfg()
+recCliqueBt.setAttribute("aria-pressed", recCfg.clique ? "true" : "false")
+recPararCliques()
+if(recFonteTocando){
+recProximoClique = null
+recTimerCliques = setInterval(recAgendarCliques, 50)
+recAgendarCliques()
+}
+recDesenharOnda()
+}
+
+recAjusteEl.onchange = ()=>{
+const v = parseInt(recAjusteEl.value, 10)
+recCfg.ajuste = isFinite(v) ? Math.max(-500, Math.min(500, v)) : 0
+recAjusteEl.value = recCfg.ajuste
+recSalvarCfg()
+recAjusteEl.blur()   // com o foco num campo, as setas do pedal HID não contam
+if(recFonteTocando) recTocar(recPos())
+recDesenharOnda()
+}
+
+recBaixarBt.onclick = ()=>{
+const g = recAtual
+if(!g) return
+const d = new Date(g.data)
+const dois = v => String(v).padStart(2, "0")
+const nome = "RecShow_" + d.getFullYear() + "-" + dois(d.getMonth() + 1) + "-" + dois(d.getDate())
++ "_" + dois(d.getHours()) + "h" + dois(d.getMinutes()) + dois(d.getSeconds())
++ (g.bpm ? "_" + Math.round(g.bpm) + "bpm" : "")
++ (g.musica ? "_" + g.musica.nome.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 30) : "")
++ ".wav"
+const url = URL.createObjectURL(g.wav)
+const a = document.createElement("a")
+a.href = url
+a.download = nome
+a.click()
+setTimeout(()=> URL.revokeObjectURL(url), 4000)
+}
+
+recApagarBt.onclick = ()=>{
+const g = recAtual
+if(!g) return
+if(!confirm("Apagar esta gravação? Não dá pra desfazer.")) return
+recParar()
+recItens = recItens.filter(x => x !== g)
+recApagarDoDb(g.id)
+if(recBufferDe === g.id){ recBuffer = null; recBufferDe = null }
+recAtual = null
+recPlayerEl.hidden = true
+recDesenharLista()
+}
+
+/* ---------- a tela ---------- */
+
+function recMinSeg(s){
+s = Math.max(0, Math.floor(s))
+return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+}
+
+function recDesenharLista(){
+
+recListaEl.innerHTML = ""
+recItens.forEach(g =>{
+const linha = document.createElement("div")
+linha.className = "recItem" + (g === recAtual ? " atual" : "")
+const d = new Date(g.data)
+const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
+const txt = document.createElement("div")
+txt.className = "recItemTexto"
+txt.innerHTML = escaparHtml(quando + " · " + recMinSeg(g.dur) + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : ""))
++ "<small>" + escaparHtml(g.taps.length + " taps" + (g.musica ? " · " + g.musica.nome + (g.musica.descricao ? " — " + g.musica.descricao : "") : "")) + "</small>"
+const bt = document.createElement("button")
+bt.innerHTML = "&#9654;"
+bt.title = "Ouvir"
+bt.onclick = ()=>{ recAbrir(g); recTocar(0) }
+txt.onclick = ()=> recAbrir(g)
+linha.appendChild(txt)
+linha.appendChild(bt)
+recListaEl.appendChild(linha)
+})
+
+const mb = recItens.reduce((s, g) => s + (g.tamanho || 0), 0) / 1048576
+recResumoEl.textContent = recItens.length
+? recItens.length + (recItens.length === 1 ? " gravação" : " gravações") + " · " + mb.toFixed(1).replace(".", ",") + " MB"
++ (recSoNaMemoria ? " · só até fechar a página: o navegador não deixou guardar" : "")
+: (recCfg.ligado ? "Nenhuma gravação ainda." : "")
+
+}
+
+function recDesenhar(){
+
+const on = recCfg.ligado
+painelRec.classList.toggle("ligado", on)
+painelRec.classList.toggle("gravando", !!recTake)
+recChk.checked = on
+
+const gravando = !!recTake
+let texto = "REC", cauda = false, resta = 0, status = "", classe = ""
+
+if(gravando){
+const agora = performance.now()
+const parado = agora - recTake.ultimoTap
+const n = recTake.taps.length
+if(parado >= REC_SILENCIO_MS && recCfg.cauda > 0){
+const falta = Math.max(0, recCfg.cauda * 1000 - parado) / 1000
+cauda = true
+resta = falta / recCfg.cauda
+texto = "+" + Math.ceil(falta)
+status = "Gravando mais " + Math.ceil(falta) + " s depois do último tap · " + n + (n === 1 ? " tap" : " taps")
+}else{
+texto = recMinSeg((agora - recTake.taps[0]) / 1000)
+status = "Gravando · " + texto + " · " + n + (n === 1 ? " tap" : " taps")
+}
+classe = "gravando"
+}else if(recEstado === "abrindo"){
+texto = "···"
+status = "Abrindo o microfone…"
+}else if(recEstado === "erro"){
+texto = "MIC"
+status = recErroTxt
+classe = "erro"
+}else if(recEstado === "armado"){
+status = (recCtx && recCtx.state === "suspended")
+? "Toque na tela uma vez pra liberar o microfone (o tap do pedal sozinho não libera)."
+: "Pronto: o primeiro tap começa a gravar."
+}
+if(!gravando && recAvisoTxt && recEstado !== "erro") status = recAvisoTxt + " " + status
+
+if(!ouvLigado()){   // v23.1: com o Ouvir BPM ligado, o meio do TAP é dele
+tapButton.classList.toggle("rec", on)
+tapButton.classList.toggle("recGravando", gravando)
+tapButton.classList.toggle("recCauda", cauda)
+tapButton.classList.toggle("recErro", on && recEstado === "erro")
+recMarcaEl.style.setProperty("--resta", resta.toFixed(3))
+if(recTextoEl.textContent !== texto) recTextoEl.textContent = texto
+}else{
+tapButton.classList.remove("rec", "recGravando", "recCauda", "recErro")
+}
+
+if(recStatusEl.textContent !== status) recStatusEl.textContent = status
+recStatusEl.className = classe
+
+palcoRecEl.hidden = !on
+palcoRecEl.classList.toggle("gravando", gravando)
+const palcoTxt = gravando ? "● REC " + texto : (recEstado === "erro" ? "REC sem microfone" : "REC")
+if(palcoRecEl.textContent !== palcoTxt) palcoRecEl.textContent = palcoTxt
+
+if(ouvLigado()) ouvDesenhar()   // v23.1: o estado do microfone também é dele
+
+}
+
+/* ---------- os controles ---------- */
+
+recChk.onchange = ()=>{
+recCfg.ligado = recChk.checked
+recSalvarCfg()
+if(recCfg.ligado && ouvLigado()){   // v23.1: os dois usam o microfone
+ouvCfg.ligado = false
+ouvSalvarCfg()
+ouvEscuta = null
+ouvResultado = null
+ouvDesenhar()
+}
+recChk.blur()   // com o foco num campo, as setas do pedal HID não contam
+recAvisoTxt = ""
+if(recCfg.ligado){
+recFecharMicDepois = false
+if(!recStream) recAbrirMic()
+}else{
+if(recTake) recFinalizar(performance.now())
+recEstado = recEstado === "erro" ? "desligado" : recEstado
+if(recFechando.length) recFecharMicDepois = true
+else { recFecharMic(); recEstado = "desligado" }
+}
+recDesenhar()
+recDesenharLista()
+}
+
+recCaudaEl.onchange = ()=>{
+const v = parseInt(recCaudaEl.value, 10)
+recCfg.cauda = isFinite(v) ? Math.max(0, Math.min(REC_CAUDA_MAX, v)) : 15
+recCaudaEl.value = recCfg.cauda
+recSalvarCfg()
+recCaudaEl.blur()
+recDesenhar()
+}
+
+recMicSel.onchange = async ()=>{
+recCfg.mic = recMicSel.value
+recSalvarCfg()
+recMicSel.blur()
+if(!recCfg.ligado) return
+/* troca o microfone; a gravação em andamento fecha aqui */
+if(recTake) recFinalizar(performance.now())
+recFecharMic()
+recAbrirMic()
+}
+
+recPararBt.onclick = ()=>{
+recFinalizar(performance.now())
+recPararBt.blur()
+}
+
+recLerCfg()
+recCaudaEl.value = recCfg.cauda
+recAjusteEl.value = recCfg.ajuste
+recCliqueBt.setAttribute("aria-pressed", recCfg.clique ? "true" : "false")
+recCarregar()
+if(recCfg.ligado) recAbrirMic()
+recDesenhar()
+recDesenharLista()
 
 /* =====================================
 BPM DA GRAVAÇÃO (v23.0)
@@ -12818,6 +13335,11 @@ COMO ACHA AS BATIDAS
    de Ellis). O BPM é a reta que melhor passa por elas: com muitas
    batidas, o erro fica em décimos.
 
+v23.1 — o mesmo cálculo serve ao modo Ouvir BPM, que ouve a música
+sem taps. Sem taps, o nível sai de um palpite largo em torno de 120,
+e a análise também devolve o outro nível que a gravação aceita
+(metade, dobro, 2/3 ou 3/2), pra você escolher o que sente.
+
 O QUE MOSTRA
   gravação          o andamento da gravação inteira
   nos taps          o da gravação no trecho em que você tapeou: é
@@ -12833,7 +13355,7 @@ Roda num Worker, fora da página: o metrônomo e o pedal não sentem.
 Num computador, 5 min de gravação levam uns 2 s; no celular, mais.
 */
 
-const REC_BPM_VERSAO = 1
+const REC_BPM_VERSAO = 2
 
 function recBpmFft(re, im){
 const n = re.length
@@ -12992,7 +13514,7 @@ function recBpmAnalisar(som, taxa, taps, bpmTaps){
 const BPM_MIN = 40, BPM_MAX = 240
 const JANELA_S = 8, PASSO_S = 1
 
-const res = { v: 1, nitidez: "nada", bpm: null, nosTaps: null, depois: null, batidas: [], forca: 0 }
+const res = { v: 2, nitidez: "nada", bpm: null, nosTaps: null, depois: null, alternativa: null, relacao: null, batidas: [], forca: 0 }
 const dur = som.length / taxa
 if(dur < 4) return res
 
@@ -13019,8 +13541,9 @@ const geral = new Float64Array(G)
 for(let w = 0; w < W; w++) for(let g = 0; g < G; g++) geral[g] += notas[w][g] / W
 
 /* 3. metade ou dobro: o mais perto dos taps, entre os que a gravação aceita */
-const guia = (bpmTaps && bpmTaps >= 30 && bpmTaps <= 300) ? bpmTaps : 110
-const largura = (bpmTaps && bpmTaps >= 30 && bpmTaps <= 300) ? 0.35 : 0.9   // em oitavas
+const comTaps = !!(bpmTaps && bpmTaps >= 30 && bpmTaps <= 300)
+const guia = comTaps ? bpmTaps : 120        // sem taps (v23.1): um palpite em torno de 120
+const largura = comTaps ? 0.35 : 0.7        // em oitavas
 const picos = []
 for(let g = 1; g < G - 1; g++) if(geral[g] > geral[g - 1] && geral[g] >= geral[g + 1] && geral[g] > 0) picos.push(g)
 if(!picos.length) return res
@@ -13033,6 +13556,22 @@ const v = geral[g] * Math.exp(-oit * oit / (2 * largura * largura))
 if(v > escNota){ escNota = v; esc = g }
 })
 if(esc < 0) return res
+
+/* v23.1 — o outro nível que a gravação também aceita (metade, dobro, 2/3, 3/2): sem taps de guia, a página não tem como saber qual dos dois é o pulso que você sente */
+let alt = null
+{
+/* primeiro metade ou dobro (a dúvida mais comum, e a do cajón que alterna grave e tapa); 2/3 e 3/2 só se forem fortes */
+const rels = [[2, "dobro", 0.25], [0.5, "metade", 0.25], [1.5, "3/2", 0.5], [2 / 3, "2/3", 0.5]]
+for(const [k, nome, minimo] of rels){
+let melhorAlt = 0
+picos.forEach(g =>{
+if(g === esc) return
+const q = grade[g] / grade[esc]
+if(Math.abs(Math.log(q / k)) <= Math.log(1.04) && geral[g] >= minimo * geral[esc] && geral[g] > melhorAlt){ melhorAlt = geral[g]; alt = [k, nome] }
+})
+if(alt) break
+}
+}
 
 /* o pico fino, entre os pontos da grade */
 let bpm0 = grade[esc]
@@ -13149,6 +13688,7 @@ if(res.nitidez === "nada" || bat.length < 5) { res.nitidez = "nada"; return res 
 res.batidas = bat.map(x => Math.round(x * 1000) / 1000)
 const toda = recBpmReta(bat, 0, dur)
 res.bpm = toda ? toda.bpm : bpm0
+if(alt && res.bpm * alt[0] >= BPM_MIN * 0.95 && res.bpm * alt[0] <= BPM_MAX * 1.05){ res.alternativa = res.bpm * alt[0]; res.relacao = alt[1] }
 
 const tp = (taps || []).map(ms => ms / 1000).filter(x => isFinite(x))
 if(tp.length >= 2){
@@ -13167,24 +13707,84 @@ return res
 
 /* ---------- fim do BPM da gravação ---------- */
 
-/*
-A FILA (v23.0). Cada gravação nova vai pro Worker logo depois de
-salva; as que vieram da v22.0, sem o BPM, entram na fila quando a
-página abre. Uma de cada vez. O resultado fica no próprio item, no
-IndexedDB, com a versão do cálculo (REC_BPM_VERSAO): se o cálculo
-mudar numa versão futura, as antigas são refeitas sozinhas.
+/* =====================================
+OUVIR BPM (v23.1)
+===================================== */
 
-Sem Worker (navegador muito antigo), roda na página mesmo, mas só
-quando não está gravando, pra não tirar tempo do metrônomo.
+/*
+Um modo à parte do RecShow: ligado, um toque no TAP ouve a música
+pelo microfone e mostra o andamento dela, sem precisar tapear.
+
+COMO OUVE. Usa o mesmo microfone do RecShow (o mesmo AudioContext,
+os mesmos 2 s guardados de antes) e o microfone escolhido lá. Os dois
+modos não ficam ligados juntos: ligar um desliga o outro, e o
+microfone continua aberto. O toque pega os 2 s de antes e ouve mais
+o tempo escolhido (10 s de fábrica, de 4 a 30). Depois o cálculo
+(BPM DA GRAVAÇÃO, logo acima) roda num Worker, e o número aparece no
+meio do TAP e no painel.
+
+O TOQUE CONTINUA SENDO TAP. Nada muda no metrônomo: se você tapear
+junto enquanto ele ouve, os taps contam como sempre, e com 3 ou mais
+eles também guiam o cálculo (metade ou dobro). Taps durante a escuta
+não começam outra; o próximo toque depois do resultado, sim.
+
+METADE OU DOBRO. Sem taps de guia, a página não tem como saber se o
+pulso que você sente é 120 ou 60: fica o mais perto de 110, e o
+painel mostra o outro que a música também aceita ("ou 60, a
+metade"), com um botão pra trocar. "Pôr no metrônomo" leva o número
+mostrado, arredondado, pro campo de BPM, como se você tivesse digitado.
+
+Nada fica gravado: o som da escuta é jogado fora depois do cálculo.
 */
 
-let recBpmWorker = null, recBpmSemWorker = false
-let recBpmFila = []           // [{ item, som }]
-let recBpmRodando = null      // o item em análise agora
-let recAvisoDe = null         // de que gravação é o "Gravação salva" do status
+var OUV_CHAVE = "tapTempoTrainer.ouvirbpm.v1"
+var OUV_TEMPO_MIN = 4, OUV_TEMPO_MAX = 30
 
-function recBpmCriarWorker(){
-if(recBpmWorker || recBpmSemWorker) return recBpmWorker
+/* var, e não let: o recDesenhar() do RecShow pergunta por elas antes desta parte rodar */
+var ouvCfg = { ligado:false, tempo:10 }
+var ouvEscuta = null       // { partes, n, perf0, ini, ate, taps }
+var ouvCalculando = false
+var ouvResultado = null    // o que o cálculo devolveu, + taps e mostrandoAlt
+var ouvAvisoTxt = ""
+
+/* uma function (sobe pro começo do script): o RecShow chama antes desta parte rodar */
+function ouvLigado(){ return !!(ouvCfg && ouvCfg.ligado) }
+
+const painelOuv   = document.getElementById("painelOuvirBpm")
+const ouvChk      = document.getElementById("ouvChk")
+const ouvTempoEl  = document.getElementById("ouvTempo")
+const ouvStatusEl = document.getElementById("ouvStatus")
+const ouvResEl    = document.getElementById("ouvResultado")
+const ouvNumeroEl = document.getElementById("ouvNumero")
+const ouvDetEl    = document.getElementById("ouvDetalhe")
+const ouvUsarBt   = document.getElementById("ouvUsar")
+const ouvTrocarBt = document.getElementById("ouvTrocar")
+
+function ouvLerCfg(){
+try{
+const o = JSON.parse(localStorage.getItem(OUV_CHAVE) || "null")
+if(!o || typeof o !== "object") return
+if(typeof o.ligado === "boolean") ouvCfg.ligado = o.ligado
+if(isFinite(o.tempo)) ouvCfg.tempo = Math.max(OUV_TEMPO_MIN, Math.min(OUV_TEMPO_MAX, Math.round(o.tempo)))
+}catch(e){}
+}
+
+function ouvSalvarCfg(){
+gravar(OUV_CHAVE, JSON.stringify(ouvCfg))
+}
+
+/* ---------- o cálculo, num Worker ---------- */
+
+var bpmWorker = null, bpmSemWorker = false, bpmSeq = 0
+var bpmPendentes = new Map()   // id -> { res, pedido }
+
+function bpmNaPagina(p){
+try{ return recBpmAnalisar(p.som, p.taxa, p.taps, p.bpm) }
+catch(err){ return { erro: String((err && err.message) || err) } }
+}
+
+function bpmCriarWorker(){
+if(bpmWorker || bpmSemWorker) return bpmWorker
 try{
 const fontes = [recBpmFft, recBpmCurva, recBpmAutocorr, recBpmLer, recBpmNota, recBpmReta, recBpmAnalisar]
 .map(f => f.toString()).join("\n\n")
@@ -13197,492 +13797,173 @@ catch(err){ r = { erro: String((err && err.message) || err) } }
 self.postMessage({ id: d.id, r: r })
 }`
 const url = URL.createObjectURL(new Blob([codigo], { type:"application/javascript" }))
-recBpmWorker = new Worker(url)
-recBpmWorker.onmessage = e =>{ if(e.data && e.data.id !== undefined) recBpmPronto(e.data.id, e.data.r) }
-recBpmWorker.onerror = ()=>{
-/* o Worker não subiu: a que estava nele vai pra página */
-recBpmSemWorker = true
-try{ recBpmWorker.terminate() }catch(e){}
-recBpmWorker = null
-const g = recBpmRodando
-recBpmRodando = null
-if(g) recBpmFila.unshift({ item: g, som: null })
-recBpmProxima()
+bpmWorker = new Worker(url)
+bpmWorker.onmessage = e =>{
+const d = e.data
+const p = d && bpmPendentes.get(d.id)
+if(!p) return
+bpmPendentes.delete(d.id)
+p.res(d.r)
+}
+bpmWorker.onerror = ()=>{
+/* o Worker não subiu: o que estava nele roda na página */
+bpmSemWorker = true
+try{ bpmWorker.terminate() }catch(e){}
+bpmWorker = null
+const resto = Array.from(bpmPendentes.values())
+bpmPendentes.clear()
+resto.forEach(p => setTimeout(()=> p.res(bpmNaPagina(p.pedido)), 30))
 }
 }catch(e){
-recBpmSemWorker = true
-recBpmWorker = null
+bpmSemWorker = true
+bpmWorker = null
 }
-return recBpmWorker
-}
-
-/* o som de um WAV nosso, pra as gravações que já estavam guardadas */
-function recPcmDoWav(ab){
-const v = new DataView(ab)
-const id = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))
-if(ab.byteLength < 12 || id(0) !== "RIFF" || id(8) !== "WAVE") return null
-let o = 12
-while(o + 8 <= ab.byteLength){
-const tam = v.getUint32(o + 4, true)
-if(id(o) === "data"){
-const n = Math.floor(Math.min(tam, ab.byteLength - o - 8) / 2)
-return new Int16Array(ab.slice(o + 8, o + 8 + n * 2))
-}
-o += 8 + tam + (tam % 2)
-}
-return null
+return bpmWorker
 }
 
-const recBpmFeito = g => !!(g && g.bpmRec && g.bpmRec.v === REC_BPM_VERSAO)
-
-function recBpmPedir(g, som){
-if(!g || recBpmFeito(g) || g === recBpmRodando || recBpmFila.some(x => x.item === g)) return
-recBpmFila.push({ item: g, som: som || null })
-recBpmProxima()
-}
-
-async function recBpmProxima(){
-
-if(recBpmRodando || !recBpmFila.length) return
-const { item: g } = recBpmFila[0]
-let som = recBpmFila[0].som
-
-/* apagada enquanto esperava */
-if(!recItens.includes(g)){ recBpmFila.shift(); recBpmProxima(); return }
-
-const w = recBpmCriarWorker()
-
-/* sem Worker: espera a gravação acabar */
-if(!w && (recTake || recFechando.length)){ setTimeout(recBpmProxima, 2000); return }
-
-recBpmFila.shift()
-recBpmRodando = g
-
-if(!som){
-try{ som = recPcmDoWav(await g.wav.arrayBuffer()) }catch(e){ som = null }
-if(!som){ recBpmPronto(g.id, { erro: "wav" }); return }
-}
-
-const pedido = { id: g.id, som: som, taxa: g.taxa, taps: g.taps.slice(), bpm: g.bpm }
-
+/* o som vai copiado (é pouco: 12 s são uns 600 kB), pra poder refazer na página se o Worker cair */
+function bpmCalcular(som, taxa, taps, bpm){
+return new Promise(res =>{
+const pedido = { id: ++bpmSeq, som: som, taxa: taxa, taps: taps, bpm: bpm }
+const w = bpmCriarWorker()
 if(w){
-try{ w.postMessage(pedido, [som.buffer]); return }
-catch(e){ try{ w.postMessage(pedido); return }catch(e2){} }
+bpmPendentes.set(pedido.id, { res: res, pedido: pedido })
+try{ w.postMessage(pedido); return }
+catch(e){ bpmPendentes.delete(pedido.id) }
+}
+setTimeout(()=> res(bpmNaPagina(pedido)), 30)
+})
 }
 
-/* na página mesmo */
-setTimeout(()=>{
-let r
-try{ r = recBpmAnalisar(som, g.taxa, g.taps, g.bpm) }catch(err){ r = { erro: String((err && err.message) || err) } }
-recBpmPronto(g.id, r)
-}, 30)
+/* ---------- a escuta ---------- */
+
+function ouvAnexar(p){
+if(ouvEscuta.n === 0) ouvEscuta.perf0 = p.perf
+ouvEscuta.partes.push(p.dados)
+ouvEscuta.n += p.dados.length
+}
+
+/* chamada pelo handleTap() a cada tap fora da calibração */
+function ouvNoTap(){
+
+if(!ouvLigado()) return
+
+const agora = performance.now()
+recRetomar()
+
+/* ouvindo: o tap só conta como tap (e como guia do cálculo) */
+if(ouvEscuta){ ouvEscuta.taps.push(agora); return }
+if(ouvCalculando) return
+
+if(recEstado !== "armado" || !recCtx){ ouvDesenhar(); return }
+
+ouvEscuta = { partes: [], n: 0, perf0: 0, ini: agora, ate: agora + ouvCfg.tempo * 1000, taps: [agora] }
+recPre.forEach(p => ouvAnexar(p))
+ouvResultado = null
+ouvAvisoTxt = ""
+ouvDesenhar()
 
 }
 
-function recBpmPronto(id, r){
-
-const g = recItens.find(x => x.id === id) || (recBpmRodando && recBpmRodando.id === id ? recBpmRodando : null)
-if(recBpmRodando && recBpmRodando.id === id) recBpmRodando = null
-
-if(g && recItens.includes(g)){
-g.bpmRec = (r && !r.erro)
-? { v: REC_BPM_VERSAO, nitidez: r.nitidez, bpm: r.bpm, nosTaps: r.nosTaps, depois: r.depois, batidas: r.batidas || [], forca: r.forca }
-: { v: REC_BPM_VERSAO, nitidez: "erro", bpm: null, nosTaps: null, depois: null, batidas: [] }
-recGuardar(g)
-if(recAvisoDe === g.id && !recTake) recAvisoTxt = recAvisoSalva(g)
-recDesenharLista()
-if(recAtual === g){ recDesenharBpm(); recDesenharOnda() }
-recDesenhar()
+/* chamada pelo recReceber() a cada bloco do microfone */
+function ouvReceber(parte){
+if(!ouvEscuta) return
+ouvAnexar(parte)
+ouvVerificar()
 }
 
-recBpmProxima()
-
+/* e a cada 120 ms, junto do RecShow */
+function ouvVerificar(){
+if(!ouvEscuta) return
+const coberto = ouvEscuta.n ? ouvEscuta.perf0 + ouvEscuta.n / recTaxa * 1000 : -Infinity
+if(coberto >= ouvEscuta.ate || performance.now() - ouvEscuta.ate > REC_ESPERA_MS || !recCtx) ouvFechar()
+else ouvDesenhar()
 }
 
-/* ---------- o BPM da gravação na tela ---------- */
+function ouvFechar(){
 
-const recNum = v => v.toFixed(1).replace(".", ",")
-const recDif = d => (d >= 0 ? "+" : "−") + recNum(Math.abs(d))
+const e = ouvEscuta
+ouvEscuta = null
+if(!e) return
 
-/* o número que se compara com os taps: o do trecho dos taps, ou o da gravação inteira */
-const recBpmComparar = g => g.bpmRec ? (g.bpmRec.nosTaps != null ? g.bpmRec.nosTaps : g.bpmRec.bpm) : null
-
-/* perto: até 1 BPM; médio: até 3; longe: mais */
-function recBpmClasse(d){
-const a = Math.abs(d)
-return a <= 1 ? "perto" : (a <= 3 ? "medio" : "longe")
-}
-
-function recAvisoSalva(g){
-let s = "Gravação salva: " + recMinSeg(g.dur)
-if(g.bpm) s += ", taps " + recNum(g.bpm)
-const b = recBpmFeito(g) && g.bpmRec.nitidez !== "nada" && g.bpmRec.nitidez !== "erro" ? recBpmComparar(g) : null
-if(b) s += ", gravação " + (g.bpmRec.nitidez === "incerto" ? "≈" : "") + recNum(b)
-return s + (g.bpm || b ? " BPM." : ".")
-}
-
-/* curto, pra lista */
-function recBpmCurto(g){
-if(!recBpmFeito(g)) return " · grav. …"
-const r = g.bpmRec
-if(r.nitidez === "nada" || r.nitidez === "erro" || !recBpmComparar(g)) return " · grav. —"
-return " · grav. " + (r.nitidez === "incerto" ? "≈" : "") + recNum(recBpmComparar(g))
-}
-
-function recDesenharBpm(){
-
-const el = recBpmLinhaEl
-const g = recAtual
-if(!g){ el.innerHTML = ""; return }
-
-if(!recBpmFeito(g)){ el.innerHTML = '<span class="dim">BPM da gravação: calculando…</span>'; return }
-
-const r = g.bpmRec
-if(r.nitidez === "erro"){ el.innerHTML = '<span class="dim">BPM da gravação: não consegui ler esta gravação.</span>'; return }
-if(r.nitidez === "nada" || !recBpmComparar(g)){
-el.innerHTML = '<span class="dim">BPM da gravação: sem batida clara pra medir</span>'
-+ "<small>Funciona com ataque que se repete: bumbo, cajón, caixa, o baixo do acordeon. Só acorde segurado, voz ou conversa não dão.</small>"
+const total = Math.max(0, Math.min(e.n, Math.round((e.ate - e.perf0) / 1000 * recTaxa)))
+if(total < recTaxa * 3){
+ouvResultado = { erro: "O som não chegou (o microfone estava parado?). Toque de novo." }
+ouvDesenhar()
 return
 }
 
-const b = recBpmComparar(g)
-const aprox = r.nitidez === "incerto" ? "≈" : ""
-let h = "Gravação <b>" + aprox + recNum(b) + "</b>"
-if(g.bpm){
-const d = b - g.bpm
-h += " · taps " + recNum(g.bpm) + ' <span class="' + recBpmClasse(d) + '">(' + recDif(d) + ")</span>"
+const som = new Int16Array(total)
+let pos = 0
+for(const p of e.partes){
+if(pos >= total) break
+const k = Math.min(p.length, total - pos)
+som.set(k === p.length ? p : p.subarray(0, k), pos)
+pos += k
 }
 
-const linhas = []
-if(r.nosTaps == null) linhas.push("no trecho dos taps não deu pra medir; esse é o da gravação inteira")
-if(r.depois != null){
-const d = r.depois - b
-linhas.push("depois do último tap: " + aprox + recNum(r.depois) + " (" + recDif(d) + (Math.abs(d) >= 1.5 ? (d > 0 ? ", acelerou" : ", caiu") : ", seguiu") + ")")
-}
-if(r.nitidez === "incerto") linhas.push("batida pouco clara: confira ouvindo")
+/* volume pelo pico, até 8 vezes, como no RecShow */
+let pico = 0
+for(let i = 0; i < total; i++){ const a = Math.abs(som[i]); if(a > pico) pico = a }
+const ganho = pico > 0 ? Math.min(8, 29000 / pico) : 1
+if(ganho > 1.05) for(let i = 0; i < total; i++) som[i] = Math.round(som[i] * ganho)
 
-el.innerHTML = h + (linhas.length ? "<small>" + escaparHtml(linhas.join(" · ")) + "</small>" : "")
+/* os taps de durante a escuta: com 3 ou mais, guiam metade ou dobro */
+const tapsMs = e.taps.map(p => Math.round(p - e.perf0))
+const ivs = []
+for(let i = 1; i < e.taps.length; i++){ const iv = e.taps[i] - e.taps[i - 1]; if(iv >= 120 && iv <= 2000) ivs.push(iv) }
+const bpmTaps = (e.taps.length >= 3 && ivs.length >= 2) ? 60000 / average(ivs) : null
 
-}
+ouvCalculando = true
+ouvDesenhar()
 
-/* ---------- ouvir ---------- */
-
-let recAtual = null         // a gravação aberta no player
-let recPlayCtx = null
-let recBuffer = null, recBufferDe = null
-let recFonteTocando = null
-let recTocaDesde = 0, recTocaOffset = 0, recPausadoEm = 0
-let recCliques = [], recProximoClique = 0, recTimerCliques = null, recQuadroPlayer = null
-
-const recPos = ()=> recFonteTocando
-? Math.min(recAtual.dur, recTocaOffset + (recPlayCtx.currentTime - recTocaDesde))
-: recPausadoEm
-
-/* os taps desta gravação em segundos, já com o ajuste */
-const recTapsS = g => g.taps.map(ms => (ms + recCfg.ajuste) / 1000)
-
-function recAbrir(g){
-if(recAtual !== g) recParar()
-recAtual = g
-recPausadoEm = 0
-recPlayerEl.hidden = false
-const d = new Date(g.data)
-const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
-let sub = g.taps.length + " taps · " + recMinSeg(g.dur)
-if(g.musica) sub += " · repertório: " + g.musica.nome + (g.musica.bpm ? " (" + g.musica.bpm + ")" : "")
-recTituloEl.innerHTML = escaparHtml(quando + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "")) + "<small>" + escaparHtml(sub) + "</small>"
-recDesenharLista()
-recDesenharOnda()
-recDesenharBpm()   // v23.0
-recBpmPedir(g)
-}
-
-async function recTocar(desde){
-
-if(!recAtual) return
-const g = recAtual
-
-if(!recPlayCtx) recPlayCtx = new (window.AudioContext || window.webkitAudioContext)()
-try{ await recPlayCtx.resume() }catch(e){}
-
-if(recBufferDe !== g.id){
-try{
-const bytes = await g.wav.arrayBuffer()
-recBuffer = await recPlayCtx.decodeAudioData(bytes)
-recBufferDe = g.id
-}catch(e){
-recAvisoTxt = "Não consegui abrir essa gravação pra ouvir."
-recDesenhar()
-return
-}
-}
-
-if(recAtual !== g) return
-recParar(true)
-
-const inicio = Math.max(0, Math.min(desde, g.dur - 0.05))
-const f = recPlayCtx.createBufferSource()
-f.buffer = recBuffer
-f.connect(recPlayCtx.destination)
-recTocaDesde = recPlayCtx.currentTime + 0.05
-recTocaOffset = inicio
-f.start(recTocaDesde, inicio)
-f.onended = ()=>{ if(recFonteTocando === f){ recFonteTocando = null; recPausadoEm = 0; recPararCliques(); recDesenharOnda() } }
-recFonteTocando = f
-
-recProximoClique = null
-recTimerCliques = setInterval(recAgendarCliques, 50)
-recAgendarCliques()
-recAnimar()
-recDesenharOnda()
-
-}
-
-function recParar(manter){
-if(recFonteTocando){
-const p = recPos()
-const f = recFonteTocando
-recFonteTocando = null
-try{ f.stop() }catch(e){}
-recPausadoEm = p
-}
-recPararCliques()
-recDesenharOnda()
-}
-
-function recPararCliques(){
-if(recTimerCliques !== null){ clearInterval(recTimerCliques); recTimerCliques = null }
-recCliques.forEach(o =>{ try{ o.stop() }catch(e){} })
-recCliques = []
-}
-
-/* a grade dos taps: o andamento médio, ancorado no último tap */
-function recGrade(g){
-if(!g.bpm || g.taps.length < 2) return null
-const t = recTapsS(g)
-return { ancora: t[t.length - 1], iv: 60 / g.bpm, primeiro: t[0] }
-}
-
-function recAgendarCliques(){
-if(!recFonteTocando || !recCfg.clique || !recAtual) return
-const gr = recGrade(recAtual)
-if(!gr) return
-const agora = recPos()
-const ate = agora + 0.3
-let k = recProximoClique
-if(k === null) k = Math.ceil((Math.max(agora, gr.primeiro) - gr.ancora) / gr.iv - 1e-6)
-for(;; k++){
-const t = gr.ancora + k * gr.iv
-if(t > ate || t > recAtual.dur) break
-if(t < agora - 0.005) continue
-const quando = recTocaDesde + (t - recTocaOffset)
-const o = recPlayCtx.createOscillator(), v = recPlayCtx.createGain()
-o.frequency.value = 1500
-v.gain.setValueAtTime(0.35, quando)
-v.gain.exponentialRampToValueAtTime(0.0001, quando + 0.04)
-o.connect(v)
-v.connect(recPlayCtx.destination)
-o.start(quando)
-o.stop(quando + 0.05)
-recCliques.push(o)
-o.onended = ()=>{ const i = recCliques.indexOf(o); if(i >= 0) recCliques.splice(i, 1) }
-}
-recProximoClique = k
-}
-
-function recAnimar(){
-if(recQuadroPlayer !== null) return
-const quadro = ()=>{
-recQuadroPlayer = null
-recDesenharOnda()
-if(recFonteTocando) recQuadroPlayer = requestAnimationFrame(quadro)
-}
-recQuadroPlayer = requestAnimationFrame(quadro)
-}
-
-function recDesenharOnda(){
-
-const g = recAtual
-const c = recOnda.getContext("2d")
-if(!g || !c) return
-
-const W = recOnda.width, H = recOnda.height
-c.clearRect(0, 0, W, H)
-const x = s => s / g.dur * W
-
-/* o trecho dos taps, bem de leve */
-const t = recTapsS(g)
-if(t.length){
-c.fillStyle = "rgba(255,255,255,.04)"
-c.fillRect(x(t[0]), 0, x(t[t.length - 1]) - x(t[0]), H)
-}
-
-/* a onda */
-c.fillStyle = "#4a4a4a"
-const n = g.picos.length
-for(let i = 0; i < n; i++){
-const h = Math.max(1, g.picos[i] / 255 * (H - 8))
-c.fillRect(i / n * W, (H - h) / 2, Math.max(1, W / n), h)
-}
-
-/* o clique por cima, depois do último tap */
-const gr = recCfg.clique ? recGrade(g) : null
-if(gr){
-c.fillStyle = "#6a6a6a"
-for(let s = gr.ancora + gr.iv; s < g.dur; s += gr.iv) c.fillRect(x(s), H - 6, 1, 6)
-}
-
-/* v23.0 — as batidas que a página achou na gravação, riscos curtos no alto */
-if(recBpmFeito(g) && g.bpmRec.batidas && g.bpmRec.batidas.length && g.bpmRec.nitidez !== "nada"){
-c.fillStyle = "rgba(90,140,200,.8)"
-g.bpmRec.batidas.forEach(s =>{ if(s >= 0 && s <= g.dur) c.fillRect(Math.round(x(s)), 0, 1, 7) })
-}
-
-/* os taps */
-c.fillStyle = corCss("--good", "#00ff88")
-c.globalAlpha = .75
-t.forEach(s =>{ if(s >= 0 && s <= g.dur) c.fillRect(Math.round(x(s)), 0, 1.5, H) })
-c.globalAlpha = 1
-
-/* onde está tocando */
-const p = recPos()
-c.fillStyle = "#fff"
-c.fillRect(Math.round(x(p)), 0, 2, H)
-
-recTocarBt.innerHTML = recFonteTocando ? "&#10074;&#10074;" : "&#9654;"
-recTempoEl.textContent = recMinSeg(p) + " / " + recMinSeg(g.dur)
-
-}
-
-recTocarBt.onclick = ()=>{
-if(recFonteTocando) recParar(true)
-else recTocar(recPausadoEm >= recAtual.dur - 0.1 ? 0 : recPausadoEm)
-}
-
-recOnda.addEventListener("pointerdown", e =>{
-if(!recAtual) return
-const r = recOnda.getBoundingClientRect()
-const s = Math.max(0, Math.min(1, (e.clientX - r.left) / (r.width || 1))) * recAtual.dur
-if(recFonteTocando) recTocar(s)
-else { recPausadoEm = s; recDesenharOnda() }
+bpmCalcular(som, recTaxa, bpmTaps ? tapsMs : [], bpmTaps).then(r =>{
+ouvCalculando = false
+ouvResultado = (r && !r.erro)
+? Object.assign({}, r, { taps: bpmTaps, mostrandoAlt: false })
+: { erro: "Não consegui calcular. Toque de novo." }
+ouvDesenhar()
 })
 
-recCliqueBt.onclick = ()=>{
-recCfg.clique = !recCfg.clique
-recSalvarCfg()
-recCliqueBt.setAttribute("aria-pressed", recCfg.clique ? "true" : "false")
-recPararCliques()
-if(recFonteTocando){
-recProximoClique = null
-recTimerCliques = setInterval(recAgendarCliques, 50)
-recAgendarCliques()
-}
-recDesenharOnda()
-}
-
-recAjusteEl.onchange = ()=>{
-const v = parseInt(recAjusteEl.value, 10)
-recCfg.ajuste = isFinite(v) ? Math.max(-500, Math.min(500, v)) : 0
-recAjusteEl.value = recCfg.ajuste
-recSalvarCfg()
-recAjusteEl.blur()   // com o foco num campo, as setas do pedal HID não contam
-if(recFonteTocando) recTocar(recPos())
-recDesenharOnda()
-}
-
-recBaixarBt.onclick = ()=>{
-const g = recAtual
-if(!g) return
-const d = new Date(g.data)
-const dois = v => String(v).padStart(2, "0")
-const nome = "RecShow_" + d.getFullYear() + "-" + dois(d.getMonth() + 1) + "-" + dois(d.getDate())
-+ "_" + dois(d.getHours()) + "h" + dois(d.getMinutes()) + dois(d.getSeconds())
-+ (g.bpm ? "_" + Math.round(g.bpm) + "bpm" : "")
-+ (g.musica ? "_" + g.musica.nome.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 30) : "")
-+ ".wav"
-const url = URL.createObjectURL(g.wav)
-const a = document.createElement("a")
-a.href = url
-a.download = nome
-a.click()
-setTimeout(()=> URL.revokeObjectURL(url), 4000)
-}
-
-recApagarBt.onclick = ()=>{
-const g = recAtual
-if(!g) return
-if(!confirm("Apagar esta gravação? Não dá pra desfazer.")) return
-recParar()
-recItens = recItens.filter(x => x !== g)
-recApagarDoDb(g.id)
-if(recBufferDe === g.id){ recBuffer = null; recBufferDe = null }
-recAtual = null
-recPlayerEl.hidden = true
-recDesenharLista()
 }
 
 /* ---------- a tela ---------- */
 
-function recMinSeg(s){
-s = Math.max(0, Math.floor(s))
-return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+const OUV_NOMES = { dobro:"o dobro", metade:"a metade", "3/2":"3/2", "2/3":"2/3" }
+const OUV_TROCA = { dobro:"metade", metade:"dobro", "3/2":"2/3", "2/3":"3/2" }
+
+/* o número mostrado e o outro, conforme o botão de trocar */
+function ouvNumeros(r){
+if(!r.mostrandoAlt || !r.alternativa) return { bpm: r.bpm, outro: r.alternativa, rel: r.relacao }
+return { bpm: r.alternativa, outro: r.bpm, rel: OUV_TROCA[r.relacao] }
 }
 
-function recDesenharLista(){
+function ouvDesenhar(){
 
-recListaEl.innerHTML = ""
-recItens.forEach(g =>{
-const linha = document.createElement("div")
-linha.className = "recItem" + (g === recAtual ? " atual" : "")
-const d = new Date(g.data)
-const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
-const txt = document.createElement("div")
-txt.className = "recItemTexto"
-txt.innerHTML = escaparHtml(quando + " · " + recMinSeg(g.dur) + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "") + recBpmCurto(g))
-+ "<small>" + escaparHtml(g.taps.length + " taps" + (g.musica ? " · " + g.musica.nome + (g.musica.descricao ? " — " + g.musica.descricao : "") : "")) + "</small>"
-const bt = document.createElement("button")
-bt.innerHTML = "&#9654;"
-bt.title = "Ouvir"
-bt.onclick = ()=>{ recAbrir(g); recTocar(0) }
-txt.onclick = ()=> recAbrir(g)
-linha.appendChild(txt)
-linha.appendChild(bt)
-recListaEl.appendChild(linha)
-})
+const on = ouvLigado()
+painelOuv.classList.toggle("ligado", on)
+ouvChk.checked = on
 
-const mb = recItens.reduce((s, g) => s + (g.tamanho || 0), 0) / 1048576
-recResumoEl.textContent = recItens.length
-? recItens.length + (recItens.length === 1 ? " gravação" : " gravações") + " · " + mb.toFixed(1).replace(".", ",") + " MB"
-+ (recSoNaMemoria ? " · só até fechar a página: o navegador não deixou guardar" : "")
-: (recCfg.ligado ? "Nenhuma gravação ainda." : "")
-
+if(!on){
+tapButton.classList.remove("ouvir", "ouvirEscutando", "ouvirPronto", "ouvirErro")
+ouvResEl.hidden = true
+return
 }
 
-function recDesenhar(){
+let texto = "BPM", resta = 0, status = "", classe = "", escutando = false, pronto = false
+const r = ouvResultado
 
-const on = recCfg.ligado
-painelRec.classList.toggle("ligado", on)
-painelRec.classList.toggle("gravando", !!recTake)
-recChk.checked = on
-
-const gravando = !!recTake
-let texto = "REC", cauda = false, resta = 0, status = "", classe = ""
-
-if(gravando){
-const agora = performance.now()
-const parado = agora - recTake.ultimoTap
-const n = recTake.taps.length
-if(parado >= REC_SILENCIO_MS && recCfg.cauda > 0){
-const falta = Math.max(0, recCfg.cauda * 1000 - parado) / 1000
-cauda = true
-resta = falta / recCfg.cauda
-texto = "+" + Math.ceil(falta)
-status = "Gravando mais " + Math.ceil(falta) + " s depois do último tap · " + n + (n === 1 ? " tap" : " taps")
-}else{
-texto = recMinSeg((agora - recTake.taps[0]) / 1000)
-status = "Gravando · " + texto + " · " + n + (n === 1 ? " tap" : " taps")
-}
+if(ouvEscuta){
+const falta = Math.max(0, ouvEscuta.ate - performance.now()) / 1000
+escutando = true
+resta = falta / ouvCfg.tempo
+texto = String(Math.ceil(falta))
+const n = ouvEscuta.taps.length - 1
+status = "Ouvindo… faltam " + Math.ceil(falta) + " s" + (n > 0 ? " · " + n + (n === 1 ? " tap junto" : " taps junto") : "")
 classe = "gravando"
+}else if(ouvCalculando){
+texto = "···"
+status = "Calculando o BPM…"
 }else if(recEstado === "abrindo"){
 texto = "···"
 status = "Abrindo o microfone…"
@@ -13690,83 +13971,118 @@ status = "Abrindo o microfone…"
 texto = "MIC"
 status = recErroTxt
 classe = "erro"
-}else if(recEstado === "armado"){
+}else{
+if(r && !r.erro && r.nitidez !== "nada" && r.bpm){ texto = String(Math.round(ouvNumeros(r).bpm)); pronto = true }
 status = (recCtx && recCtx.state === "suspended")
 ? "Toque na tela uma vez pra liberar o microfone (o tap do pedal sozinho não libera)."
-: "Pronto: o primeiro tap começa a gravar."
+: "Pronto: um toque no TAP ouve a música."
+if(r && r.erro) status = r.erro + " " + status
+if(ouvAvisoTxt) status = ouvAvisoTxt + " " + status
 }
-if(!gravando && recAvisoTxt && recEstado !== "erro") status = recAvisoTxt + " " + status
 
-tapButton.classList.toggle("rec", on)
-tapButton.classList.toggle("recGravando", gravando)
-tapButton.classList.toggle("recCauda", cauda)
-tapButton.classList.toggle("recErro", on && recEstado === "erro")
+tapButton.classList.add("ouvir")
+tapButton.classList.toggle("ouvirEscutando", escutando)
+tapButton.classList.toggle("ouvirPronto", pronto)
+tapButton.classList.toggle("ouvirErro", recEstado === "erro" && !escutando)
 recMarcaEl.style.setProperty("--resta", resta.toFixed(3))
 if(recTextoEl.textContent !== texto) recTextoEl.textContent = texto
+if(ouvStatusEl.textContent !== status) ouvStatusEl.textContent = status
+ouvStatusEl.className = classe
 
-if(recStatusEl.textContent !== status) recStatusEl.textContent = status
-recStatusEl.className = classe
+/* o resultado */
+const mostrar = !!(r && !r.erro) && !escutando && !ouvCalculando
+ouvResEl.hidden = !mostrar
+if(!mostrar) return
 
-palcoRecEl.hidden = !on
-palcoRecEl.classList.toggle("gravando", gravando)
-const palcoTxt = gravando ? "● REC " + texto : (recEstado === "erro" ? "REC sem microfone" : "REC")
-if(palcoRecEl.textContent !== palcoTxt) palcoRecEl.textContent = palcoTxt
+if(r.nitidez === "nada" || !r.bpm){
+ouvNumeroEl.innerHTML = '<span class="dim">Sem batida clara</span>'
+ouvDetEl.textContent = "Funciona com ataque que se repete: bumbo, cajón, caixa, o baixo do acordeon. Só acorde segurado, voz ou conversa não dão."
+ouvUsarBt.hidden = true
+ouvTrocarBt.hidden = true
+return
+}
+
+const v = ouvNumeros(r)
+const aprox = r.nitidez === "incerto" ? "≈" : ""
+ouvNumeroEl.innerHTML = aprox + recNumOuv(v.bpm) + " <small>BPM</small>"
+const det = []
+if(v.outro) det.push("ou " + recNumOuv(v.outro) + " (" + (OUV_NOMES[v.rel] || v.rel) + "), se você sente o pulso assim")
+if(r.taps) det.push("seus taps junto: " + recNumOuv(r.taps) + " (" + ((v.bpm - r.taps) >= 0 ? "+" : "−") + recNumOuv(Math.abs(v.bpm - r.taps)) + ")")
+if(r.nitidez === "incerto") det.push("batida pouco clara: confira")
+ouvDetEl.textContent = det.join(" · ")
+ouvUsarBt.hidden = false
+ouvUsarBt.textContent = "Pôr " + Math.round(v.bpm) + " no metrônomo"
+ouvTrocarBt.hidden = !v.outro
+if(v.outro) ouvTrocarBt.textContent = "Trocar por " + Math.round(v.outro)
 
 }
+
+const recNumOuv = v => v.toFixed(1).replace(".", ",")
 
 /* ---------- os controles ---------- */
 
-recChk.onchange = ()=>{
-recCfg.ligado = recChk.checked
-recSalvarCfg()
-recChk.blur()   // com o foco num campo, as setas do pedal HID não contam
-recAvisoTxt = ""
+ouvChk.onchange = ()=>{
+ouvCfg.ligado = ouvChk.checked
+ouvSalvarCfg()
+ouvChk.blur()   // com o foco num campo, as setas do pedal HID não contam
+ouvAvisoTxt = ""
+if(ouvCfg.ligado){
+/* o RecShow desliga; o microfone fica aberto pra cá */
 if(recCfg.ligado){
+recCfg.ligado = false
+recSalvarCfg()
+if(recTake) recFinalizar(performance.now())
+ouvAvisoTxt = "O RecShow foi desligado: os dois usam o microfone."
+}
 recFecharMicDepois = false
-if(!recStream) recAbrirMic()
+if(!recStream && recEstado !== "abrindo") recAbrirMic()
 }else{
-if(recTake) recFinalizar(performance.now())
-recEstado = recEstado === "erro" ? "desligado" : recEstado
+ouvEscuta = null
+ouvResultado = null
+if(!recCfg.ligado){
+if(recEstado === "erro") recEstado = "desligado"
 if(recFechando.length) recFecharMicDepois = true
-else { recFecharMic(); recEstado = "desligado" }
+else if(recStream || recCtx){ recFecharMic(); recEstado = "desligado" }
+}
 }
 recDesenhar()
 recDesenharLista()
+ouvDesenhar()
 }
 
-recCaudaEl.onchange = ()=>{
-const v = parseInt(recCaudaEl.value, 10)
-recCfg.cauda = isFinite(v) ? Math.max(0, Math.min(REC_CAUDA_MAX, v)) : 15
-recCaudaEl.value = recCfg.cauda
-recSalvarCfg()
-recCaudaEl.blur()
-recDesenhar()
+ouvTempoEl.onchange = ()=>{
+const v = parseInt(ouvTempoEl.value, 10)
+ouvCfg.tempo = isFinite(v) ? Math.max(OUV_TEMPO_MIN, Math.min(OUV_TEMPO_MAX, v)) : 10
+ouvTempoEl.value = ouvCfg.tempo
+ouvSalvarCfg()
+ouvTempoEl.blur()
+ouvDesenhar()
 }
 
-recMicSel.onchange = async ()=>{
-recCfg.mic = recMicSel.value
-recSalvarCfg()
-recMicSel.blur()
-if(!recCfg.ligado) return
-/* troca o microfone; a gravação em andamento fecha aqui */
-if(recTake) recFinalizar(performance.now())
-recFecharMic()
-recAbrirMic()
+ouvUsarBt.onclick = ()=>{
+const r = ouvResultado
+if(!r || !r.bpm) return
+const b = Math.round(ouvNumeros(r).bpm)
+aplicarBpm(b)
+ouvAvisoTxt = "Pus " + b + " no metrônomo."
+ouvUsarBt.blur()
+ouvDesenhar()
 }
 
-recPararBt.onclick = ()=>{
-recFinalizar(performance.now())
-recPararBt.blur()
+ouvTrocarBt.onclick = ()=>{
+const r = ouvResultado
+if(!r || !r.alternativa) return
+r.mostrandoAlt = !r.mostrandoAlt
+ouvTrocarBt.blur()
+ouvDesenhar()
 }
 
-recLerCfg()
-recCaudaEl.value = recCfg.cauda
-recAjusteEl.value = recCfg.ajuste
-recCliqueBt.setAttribute("aria-pressed", recCfg.clique ? "true" : "false")
-recCarregar()
-if(recCfg.ligado) recAbrirMic()
-recDesenhar()
-recDesenharLista()
+ouvLerCfg()
+/* os dois juntos não (um backup antigo, um ajuste estragado): fica o RecShow */
+if(ouvCfg.ligado && recCfg.ligado){ ouvCfg.ligado = false; ouvSalvarCfg() }
+ouvTempoEl.value = ouvCfg.tempo
+if(ouvCfg.ligado && !recStream && recEstado !== "abrindo") recAbrirMic()
+ouvDesenhar()
 
 /* =====================================
 ABAS E ATUALIZAR A PÁGINA (v21.0; editáveis na v21.1)
@@ -13796,6 +14112,7 @@ grafico:   ["Gráfico", "chart"],
 notas:     ["Nota por dia", "painelNotas"],
 sessoes:   ["Sessões, backup e repertório", "painelSessoes"],
 recshow:   ["RecShow", "painelRecShow"],
+ouvirbpm:  ["Ouvir BPM", "painelOuvirBpm"],   // v23.1
 pagina:    ["Página", "painelPagina"],
 tela:      ["Tela", "painelTela"],
 atalhos:   ["Modo Palco e compassos mudos", "painelPratica"],
@@ -13811,7 +14128,7 @@ pessoal: [],
 tocar:   ["pendulo", "celulas", "tempos", "tendencia"],
 analise: ["trecho", "analise", "grafico"],
 estudo:  ["atalhos", "estudo"],
-sessoes: ["recshow", "notas", "sessoes"],
+sessoes: ["recshow", "ouvirbpm", "notas", "sessoes"],
 ajustes: ["pagina", "tela", "bluetooth", "latencia"]
 }
 const NOMES_ABAS = { pessoal:"Pessoal", tocar:"Tocar", analise:"Análise", estudo:"Estudo", sessoes:"Sessões", ajustes:"Ajustes" }
