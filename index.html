@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v22.0</title>
+<title>Tap Tempo Trainer v23.0</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2888,6 +2888,33 @@ color:var(--dim);
 font-size:11px;
 }
 
+/*
+v23.0 — O BPM DA GRAVAÇÃO, embaixo do título do player.
+A diferença pros taps ganha um tom discreto (tela escura):
+até 1 BPM verde apagado, até 3 amarelo apagado, mais que isso
+vermelho apagado. As batidas que a página achou aparecem como
+riscos curtos no alto da onda, em azul apagado.
+*/
+#recBpmLinha{
+font-size:13px;
+margin:-2px 0 6px;
+font-variant-numeric:tabular-nums;
+}
+
+#recBpmLinha b{ font-weight:600; color:#e0e0e0; }
+
+#recBpmLinha small{
+display:block;
+color:var(--dim);
+font-size:11px;
+margin-top:2px;
+}
+
+#recBpmLinha .dim{ color:var(--dim); }
+#recBpmLinha .perto{ color:#7fbf8f; }
+#recBpmLinha .medio{ color:#c9b25a; }
+#recBpmLinha .longe{ color:#d07070; }
+
 #recOnda{
 display:block;
 width:100%;
@@ -3333,6 +3360,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <div id="recPlayer" hidden>
 <div id="recTitulo"></div>
+<div id="recBpmLinha" title="A diferença é a gravação menos os taps: + quer dizer que a gravação estava mais rápida que os seus taps"></div>
 <canvas id="recOnda" width="600" height="90"></canvas>
 <div id="recControles">
 <button id="recTocar" title="Ouvir">&#9654;</button>
@@ -3682,7 +3710,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 22.0<br>
+Tap Tempo Trainer • Versão 23.0<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -12258,6 +12286,7 @@ const recListaEl   = document.getElementById("recLista")
 const recMarcaEl   = document.getElementById("recMarca")
 const recTextoEl   = document.getElementById("recTexto")
 const palcoRecEl   = document.getElementById("palcoRec")
+const recBpmLinhaEl = document.getElementById("recBpmLinha")   // v23.0
 
 let recCfg = { ligado:false, cauda:15, mic:"", ajuste:0, clique:false }
 
@@ -12543,6 +12572,7 @@ recComecar(agora)
 recTake.taps.push(agora)
 recTake.ultimoTap = agora
 recAvisoTxt = ""
+recAvisoDe = null   // v23.0
 recDesenhar()
 
 }
@@ -12661,9 +12691,11 @@ item.tamanho = item.wav.size
 
 recItens.unshift(item)
 recGuardar(item)
-recAvisoTxt = "Gravação salva: " + recMinSeg(item.dur) + (item.bpm ? ", " + item.bpm.toFixed(1).replace(".", ",") + " BPM" : "") + "."
+recAvisoTxt = recAvisoSalva(item)   // v23.0: depois ganha o BPM da gravação
+recAvisoDe = item.id
 recDesenharLista()
 recDesenhar()
+recBpmPedir(item, som)   // v23.0: o som vai pro Worker (não é mais usado aqui)
 
 }
 
@@ -12749,8 +12781,588 @@ const salvas = (rq.result || []).filter(g => g && g.wav && isFinite(g.dur) && Ar
 const ids = new Set(recItens.map(g => g.id))
 recItens = recItens.concat(salvas.filter(g => !ids.has(g.id))).sort((a, b) => b.data - a.data)
 recDesenharLista()
+recItens.forEach(g => recBpmPedir(g))   // v23.0: as da v22.0 ganham o BPM da gravação
 }
 }catch(e){}
+}
+
+/* =====================================
+BPM DA GRAVAÇÃO (v23.0)
+===================================== */
+
+/*
+O RecShow guarda a gravação e o BPM dos seus taps. Aqui a página
+ouve a própria gravação e tira o andamento dela, sem servidor e sem
+internet, pra pôr ao lado do BPM dos taps.
+
+COMO ACHA AS BATIDAS
+1. A CURVA DOS ATAQUES. A gravação é cortada em janelas de 43 ms, a
+   cada 10 ms. Em cada uma, o espectro (FFT) em escala de log; a
+   curva soma o quanto cada faixa de frequência SUBIU em relação à
+   janela anterior (fluxo espectral). Bumbo, cajón, caixa, palheta,
+   o baixo do acordeon: tudo que ataca vira um pico. Som que só
+   continua (um acorde segurado, uma vogal) não sobe e não conta.
+2. O ANDAMENTO. Em trechos de 8 s, a curva é comparada com ela mesma
+   deslocada (autocorrelação): o deslocamento em que ela mais se
+   repete é o tempo entre batidas. Somando os trechos, sai o
+   andamento da gravação inteira.
+3. METADE OU DOBRO. Bumbo no 1 e no 3 parece 60 numa música a 120; o
+   chimbal em colcheias parece 240. A gravação sozinha não sabe qual
+   é o pulso; os seus taps sabem. Entre os andamentos que a gravação
+   aceita, fica o mais perto do BPM dos taps. Mas só o nível (metade,
+   dobro, três meios): o número sai da gravação, então se os taps
+   estavam em 110 e a banda em 120, aparece 120.
+4. AS BATIDAS. Com o andamento de cada trecho (pode ir mudando aos
+   poucos, se a banda acelera), a página escolhe as batidas que caem
+   nos picos e andam no passo certo (programação dinâmica, o método
+   de Ellis). O BPM é a reta que melhor passa por elas: com muitas
+   batidas, o erro fica em décimos.
+
+O QUE MOSTRA
+  gravação          o andamento da gravação inteira
+  nos taps          o da gravação no trecho em que você tapeou: é
+                    esse que se compara com o BPM dos taps
+  depois dos taps   o do trecho depois do último tap (com 6 s ou
+                    mais): a banda seguiu, acelerou ou caiu?
+  nitidez           firme, incerto, ou "sem batida clara", quando a
+                    gravação não tem ataque que se repita (só acorde
+                    segurado, só voz, conversa, ruído). Aí não aparece
+                    número nenhum, pra não enganar.
+
+Roda num Worker, fora da página: o metrônomo e o pedal não sentem.
+Num computador, 5 min de gravação levam uns 2 s; no celular, mais.
+*/
+
+const REC_BPM_VERSAO = 1
+
+function recBpmFft(re, im){
+const n = re.length
+for(let i = 1, j = 0; i < n; i++){
+let bit = n >> 1
+for(; j & bit; bit >>= 1) j ^= bit
+j ^= bit
+if(i < j){
+let t = re[i]; re[i] = re[j]; re[j] = t
+t = im[i]; im[i] = im[j]; im[j] = t
+}
+}
+for(let len = 2; len <= n; len <<= 1){
+const metade = len >> 1
+const ang = -2 * Math.PI / len
+for(let k = 0; k < metade; k++){
+const cr = Math.cos(ang * k), ci = Math.sin(ang * k)
+for(let i = k; i < n; i += len){
+const b = i + metade
+const xr = re[b] * cr - im[b] * ci, xi = re[b] * ci + im[b] * cr
+re[b] = re[i] - xr; im[b] = im[i] - xi
+re[i] += xr; im[i] += xi
+}
+}
+}
+}
+
+/* 1. a curva dos ataques, a 100 quadros por segundo */
+function recBpmCurva(som, taxa){
+
+const fps = 100
+const passo = taxa / fps
+const N = taxa > 16000 ? 1024 : 512
+const esc = (som instanceof Int16Array) ? 1 / 32768 : 1
+const nq = som.length >= N ? Math.floor((som.length - N) / passo) + 1 : 0
+const jan = new Float64Array(N)
+for(let i = 0; i < N; i++) jan[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)
+const kMax = Math.min(N / 2, Math.round(8000 / taxa * N))
+let ant = new Float64Array(kMax), atu = new Float64Array(kMax)
+const re = new Float64Array(N), im = new Float64Array(N)
+const fluxo = new Float64Array(nq)
+
+for(let q = 0; q < nq; q++){
+const ini = Math.round(q * passo)
+for(let i = 0; i < N; i++){ re[i] = som[ini + i] * esc * jan[i]; im[i] = 0 }
+recBpmFft(re, im)
+let s = 0
+for(let k = 1; k < kMax; k++){
+const y = Math.log(1 + 100 * Math.sqrt(re[k] * re[k] + im[k] * im[k]))
+atu[k] = y
+const d = y - ant[k]
+if(d > 0) s += d
+}
+fluxo[q] = q ? s : 0
+const t = ant; ant = atu; atu = t
+}
+
+/* tira a média local (0,3 s) e fica só o que sobe acima dela */
+const o = new Float64Array(nq)
+const meio = 15
+const acum = new Float64Array(nq + 1)
+for(let i = 0; i < nq; i++) acum[i + 1] = acum[i] + fluxo[i]
+let soma2 = 0
+for(let i = 0; i < nq; i++){
+const a = Math.max(0, i - meio), b = Math.min(nq, i + meio + 1)
+const v = fluxo[i] - (acum[b] - acum[a]) / (b - a)
+o[i] = v > 0 ? v : 0
+soma2 += o[i] * o[i]
+}
+const dp = Math.sqrt(soma2 / Math.max(1, nq))
+if(dp > 0) for(let i = 0; i < nq; i++) o[i] /= dp
+
+return { o: o, fps: fps, t0: N / 2 / taxa }
+
+}
+
+/* a autocorrelação de um trecho da curva, sem a média, normalizada */
+function recBpmAutocorr(o, a, b, lagMax){
+const n = b - a
+const r = new Float64Array(lagMax + 1)
+if(n < 2) return r
+let m = 0
+for(let i = a; i < b; i++) m += o[i]
+m /= n
+const x = new Float64Array(n)
+for(let i = 0; i < n; i++) x[i] = o[a + i] - m
+for(let L = 0; L <= lagMax && L < n; L++){
+let s = 0
+for(let i = 0; i + L < n; i++) s += x[i] * x[i + L]
+r[L] = s / (n - L)
+}
+if(r[0] > 0) for(let L = lagMax; L >= 0; L--) r[L] /= r[0]
+return r
+}
+
+/* o valor da autocorrelação num deslocamento fracionário */
+function recBpmLer(r, L){
+const i = Math.floor(L)
+if(i < 0 || i + 1 >= r.length) return 0
+const f = L - i
+return r[i] * (1 - f) + r[i + 1] * f
+}
+
+/* o quanto um andamento se repete num trecho: a batida e os dois múltiplos seguintes */
+function recBpmNota(r, fps, bpm){
+const L = 60 * fps / bpm
+let s = recBpmLer(r, L)
+if(2 * L < r.length - 1) s += 0.5 * recBpmLer(r, 2 * L)
+if(3 * L < r.length - 1) s += 0.25 * recBpmLer(r, 3 * L)
+return s
+}
+
+/*
+A reta pelas batidas de um trecho (em s) dá o BPM. Batida pulada conta
+como duas. Onde a sequência escorrega (um intervalo que não é nem um
+nem dois períodos, porque uma batida caiu num ataque fora do tempo),
+ela é cortada em pedaços: cada pedaço tem o seu ponto de partida, e o
+período é um só, o que melhor serve a todos.
+*/
+function recBpmReta(bat, a, b){
+const t = bat.filter(x => x >= a && x <= b)
+if(t.length < 5) return null
+const ibi = []
+for(let i = 1; i < t.length; i++) ibi.push(t[i] - t[i - 1])
+const ord = ibi.slice().sort((x, y) => x - y)
+const med = ord[ord.length >> 1]
+if(!(med > 0)) return null
+const pedacos = [[{ k: 0, t: t[0] }]]
+for(let i = 0; i < ibi.length; i++){
+const q = ibi[i] / med, m = Math.round(q)
+const atual = pedacos[pedacos.length - 1]
+if(m >= 1 && m <= 2 && Math.abs(q - m) <= 0.08) atual.push({ k: atual[atual.length - 1].k + m, t: t[i + 1] })
+else pedacos.push([{ k: 0, t: t[i + 1] }])
+}
+let sxy = 0, sxx = 0, n = 0
+pedacos.forEach(p =>{
+if(p.length < 3) return
+let mk = 0, mt = 0
+p.forEach(x =>{ mk += x.k; mt += x.t })
+mk /= p.length; mt /= p.length
+p.forEach(x =>{ sxy += (x.k - mk) * (x.t - mt); sxx += (x.k - mk) * (x.k - mk) })
+n += p.length
+})
+if(n < 5 || !(sxx > 0)) return null
+const T = sxy / sxx
+return T > 0 ? { bpm: 60 / T, batidas: n, de: t[0], ate: t[t.length - 1] } : null
+}
+
+/*
+A análise inteira. som: Int16Array (ou Float32Array), taxa em Hz,
+taps em ms desde o começo da gravação, bpmTaps o BPM dos taps (ou
+null). Devolve números e as batidas, sem tocar na página.
+*/
+function recBpmAnalisar(som, taxa, taps, bpmTaps){
+
+const BPM_MIN = 40, BPM_MAX = 240
+const JANELA_S = 8, PASSO_S = 1
+
+const res = { v: 1, nitidez: "nada", bpm: null, nosTaps: null, depois: null, batidas: [], forca: 0 }
+const dur = som.length / taxa
+if(dur < 4) return res
+
+const cv = recBpmCurva(som, taxa)
+const o = cv.o, fps = cv.fps, n = o.length
+const lagMax = Math.ceil(3 * 60 * fps / BPM_MIN) + 2
+
+/* a grade de andamentos: de 1 em 1 % */
+const grade = []
+for(let b = BPM_MIN; b <= BPM_MAX * 1.0001; b *= 1.01) grade.push(b)
+const G = grade.length
+
+/* 2. a nota de cada andamento em cada trecho de 8 s */
+const jan = Math.min(n, Math.round(JANELA_S * fps))
+const passo = Math.round(PASSO_S * fps)
+const inicios = []
+for(let a = 0; a + jan <= n; a += passo) inicios.push(a)
+if(!inicios.length) inicios.push(0)
+const acs = inicios.map(a => recBpmAutocorr(o, a, Math.min(n, a + jan), lagMax))
+const notas = acs.map(r => grade.map(b => recBpmNota(r, fps, b)))
+const W = notas.length
+
+const geral = new Float64Array(G)
+for(let w = 0; w < W; w++) for(let g = 0; g < G; g++) geral[g] += notas[w][g] / W
+
+/* 3. metade ou dobro: o mais perto dos taps, entre os que a gravação aceita */
+const guia = (bpmTaps && bpmTaps >= 30 && bpmTaps <= 300) ? bpmTaps : 110
+const largura = (bpmTaps && bpmTaps >= 30 && bpmTaps <= 300) ? 0.35 : 0.9   // em oitavas
+const picos = []
+for(let g = 1; g < G - 1; g++) if(geral[g] > geral[g - 1] && geral[g] >= geral[g + 1] && geral[g] > 0) picos.push(g)
+if(!picos.length) return res
+const melhor = Math.max.apply(null, picos.map(g => geral[g]))
+let esc = -1, escNota = -Infinity
+picos.forEach(g =>{
+if(geral[g] < 0.35 * melhor) return
+const oit = Math.log2(grade[g] / guia)
+const v = geral[g] * Math.exp(-oit * oit / (2 * largura * largura))
+if(v > escNota){ escNota = v; esc = g }
+})
+if(esc < 0) return res
+
+/* o pico fino, entre os pontos da grade */
+let bpm0 = grade[esc]
+{
+const y0 = geral[esc - 1], y1 = geral[esc], y2 = geral[esc + 1]
+const d = y0 - 2 * y1 + y2
+if(d < 0){ const p = 0.5 * (y0 - y2) / d; if(Math.abs(p) < 1) bpm0 = grade[esc] * Math.pow(1.01, p) }
+}
+
+/* 4. o andamento de cada trecho, sem pular de nível: até ±15 % do geral, mudando no máximo 2 % por segundo */
+const faixa = []
+for(let g = 0; g < G; g++) if(Math.abs(Math.log(grade[g] / bpm0)) <= Math.log(1.15)) faixa.push(g)
+const F = faixa.length
+const custo = [], volta = []
+for(let w = 0; w < W; w++){
+let mx = -Infinity
+faixa.forEach(g =>{ if(notas[w][g] > mx) mx = notas[w][g] })
+const e = faixa.map(g => mx > 0 ? notas[w][g] / mx : 0)
+const c = new Float64Array(F), v = new Int32Array(F)
+for(let f = 0; f < F; f++){
+if(w === 0){ c[f] = e[f]; v[f] = -1; continue }
+let bm = -Infinity, bi = f
+for(let d = -2; d <= 2; d++){
+const h = f + d
+if(h < 0 || h >= F) continue
+const val = custo[w - 1][h] - 0.08 * Math.abs(d)
+if(val > bm){ bm = val; bi = h }
+}
+c[f] = e[f] + bm
+v[f] = bi
+}
+custo.push(c); volta.push(v)
+}
+const caminho = new Float64Array(W)
+{
+let f = 0
+for(let k = 1; k < F; k++) if(custo[W - 1][k] > custo[W - 1][f]) f = k
+for(let w = W - 1; w >= 0; w--){ caminho[w] = grade[faixa[f]]; f = volta[w][f] >= 0 ? volta[w][f] : f }
+}
+
+/* a força da repetição: a autocorrelação no período de cada trecho (ou no dobro, em quem alterna grave e agudo) */
+let forca = 0
+acs.forEach((r, w) =>{
+const L = 60 * fps / caminho[w]
+forca += Math.max(recBpmLer(r, L), recBpmLer(r, 2 * L)) / W
+})
+res.forca = forca
+
+/* o período de cada quadro, ligando os centros dos trechos */
+const per = new Float64Array(n)
+for(let t = 0; t < n; t++){
+const x = (t - jan / 2) / passo
+const i = Math.max(0, Math.min(W - 1, Math.floor(x)))
+const j = Math.min(W - 1, i + 1)
+const f = Math.max(0, Math.min(1, x - i))
+const b = W === 1 ? bpm0 : caminho[i] * (1 - f) + caminho[j] * f
+per[t] = 60 * fps / b
+}
+
+/* 5. as batidas: picos da curva no passo do período (Ellis, 2007) */
+const C = new Float64Array(n), ant = new Int32Array(n)
+const APERTO = 600
+for(let t = 0; t < n; t++){
+const P = per[t]
+const de = Math.max(0, t - Math.round(2 * P)), ate = t - Math.round(P / 2)
+let bm = -Infinity, bi = -1
+for(let u = de; u <= ate; u++){
+const l = Math.log((t - u) / P)
+const val = C[u] - APERTO * l * l
+if(val > bm){ bm = val; bi = u }
+}
+if(bi >= 0 && bm > 0){ C[t] = o[t] + bm; ant[t] = bi }
+else { C[t] = o[t]; ant[t] = -1 }
+}
+let fim = n - 1
+{
+const P = per[n - 1]
+for(let t = Math.max(0, n - Math.round(2 * P)); t < n; t++) if(C[t] > C[fim]) fim = t
+}
+let quadros = []
+for(let t = fim; t >= 0; t = ant[t]){ quadros.push(t); if(ant[t] < 0) break }
+quadros.reverse()
+
+/* as pontas: batidas em cima de silêncio não contam */
+if(quadros.length){
+let s2 = 0
+quadros.forEach(t =>{ s2 += o[t] * o[t] })
+const corte = 0.5 * Math.sqrt(s2 / quadros.length)
+while(quadros.length && o[quadros[0]] < corte) quadros.shift()
+while(quadros.length && o[quadros[quadros.length - 1]] < corte) quadros.pop()
+}
+
+/* cada batida no pico mais perto (até 30 ms) e entre quadros, pela parábola */
+const bat = quadros.map(t =>{
+let p = t
+for(let u = Math.max(1, t - 3); u <= Math.min(n - 2, t + 3); u++) if(o[u] > o[p]) p = u
+let x = p
+if(p > 0 && p < n - 1){
+const d = o[p - 1] - 2 * o[p] + o[p + 1]
+if(d < 0){ const q = 0.5 * (o[p - 1] - o[p + 1]) / d; if(Math.abs(q) < 1) x = p + q }
+}
+return x / fps + cv.t0
+})
+
+/* a nitidez: a repetição e se as batidas caem mesmo em ataques */
+let emPico = 0
+quadros.forEach(t =>{ let m = 0; for(let u = Math.max(0, t - 2); u <= Math.min(n - 1, t + 2); u++) if(o[u] > m) m = o[u]; emPico += m })
+emPico = quadros.length ? emPico / quadros.length : 0
+res.emPico = emPico
+res.nitidez = (forca >= 0.30 && emPico >= 2.2) ? "firme" : (forca >= 0.15 && emPico >= 1.6 ? "incerto" : "nada")
+
+if(res.nitidez === "nada" || bat.length < 5) { res.nitidez = "nada"; return res }
+
+res.batidas = bat.map(x => Math.round(x * 1000) / 1000)
+const toda = recBpmReta(bat, 0, dur)
+res.bpm = toda ? toda.bpm : bpm0
+
+const tp = (taps || []).map(ms => ms / 1000).filter(x => isFinite(x))
+if(tp.length >= 2){
+const a = tp[0], b = tp[tp.length - 1]
+const r1 = recBpmReta(bat, a - 0.25, b + 0.25)
+if(r1) res.nosTaps = r1.bpm
+if(dur - b >= 6){
+const r2 = recBpmReta(bat, b + 0.25, dur)
+if(r2) res.depois = r2.bpm
+}
+}
+
+return res
+
+}
+
+/* ---------- fim do BPM da gravação ---------- */
+
+/*
+A FILA (v23.0). Cada gravação nova vai pro Worker logo depois de
+salva; as que vieram da v22.0, sem o BPM, entram na fila quando a
+página abre. Uma de cada vez. O resultado fica no próprio item, no
+IndexedDB, com a versão do cálculo (REC_BPM_VERSAO): se o cálculo
+mudar numa versão futura, as antigas são refeitas sozinhas.
+
+Sem Worker (navegador muito antigo), roda na página mesmo, mas só
+quando não está gravando, pra não tirar tempo do metrônomo.
+*/
+
+let recBpmWorker = null, recBpmSemWorker = false
+let recBpmFila = []           // [{ item, som }]
+let recBpmRodando = null      // o item em análise agora
+let recAvisoDe = null         // de que gravação é o "Gravação salva" do status
+
+function recBpmCriarWorker(){
+if(recBpmWorker || recBpmSemWorker) return recBpmWorker
+try{
+const fontes = [recBpmFft, recBpmCurva, recBpmAutocorr, recBpmLer, recBpmNota, recBpmReta, recBpmAnalisar]
+.map(f => f.toString()).join("\n\n")
+const codigo = fontes + `
+self.onmessage = e =>{
+const d = e.data
+let r
+try{ r = recBpmAnalisar(d.som, d.taxa, d.taps, d.bpm) }
+catch(err){ r = { erro: String((err && err.message) || err) } }
+self.postMessage({ id: d.id, r: r })
+}`
+const url = URL.createObjectURL(new Blob([codigo], { type:"application/javascript" }))
+recBpmWorker = new Worker(url)
+recBpmWorker.onmessage = e =>{ if(e.data && e.data.id !== undefined) recBpmPronto(e.data.id, e.data.r) }
+recBpmWorker.onerror = ()=>{
+/* o Worker não subiu: a que estava nele vai pra página */
+recBpmSemWorker = true
+try{ recBpmWorker.terminate() }catch(e){}
+recBpmWorker = null
+const g = recBpmRodando
+recBpmRodando = null
+if(g) recBpmFila.unshift({ item: g, som: null })
+recBpmProxima()
+}
+}catch(e){
+recBpmSemWorker = true
+recBpmWorker = null
+}
+return recBpmWorker
+}
+
+/* o som de um WAV nosso, pra as gravações que já estavam guardadas */
+function recPcmDoWav(ab){
+const v = new DataView(ab)
+const id = o => String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3))
+if(ab.byteLength < 12 || id(0) !== "RIFF" || id(8) !== "WAVE") return null
+let o = 12
+while(o + 8 <= ab.byteLength){
+const tam = v.getUint32(o + 4, true)
+if(id(o) === "data"){
+const n = Math.floor(Math.min(tam, ab.byteLength - o - 8) / 2)
+return new Int16Array(ab.slice(o + 8, o + 8 + n * 2))
+}
+o += 8 + tam + (tam % 2)
+}
+return null
+}
+
+const recBpmFeito = g => !!(g && g.bpmRec && g.bpmRec.v === REC_BPM_VERSAO)
+
+function recBpmPedir(g, som){
+if(!g || recBpmFeito(g) || g === recBpmRodando || recBpmFila.some(x => x.item === g)) return
+recBpmFila.push({ item: g, som: som || null })
+recBpmProxima()
+}
+
+async function recBpmProxima(){
+
+if(recBpmRodando || !recBpmFila.length) return
+const { item: g } = recBpmFila[0]
+let som = recBpmFila[0].som
+
+/* apagada enquanto esperava */
+if(!recItens.includes(g)){ recBpmFila.shift(); recBpmProxima(); return }
+
+const w = recBpmCriarWorker()
+
+/* sem Worker: espera a gravação acabar */
+if(!w && (recTake || recFechando.length)){ setTimeout(recBpmProxima, 2000); return }
+
+recBpmFila.shift()
+recBpmRodando = g
+
+if(!som){
+try{ som = recPcmDoWav(await g.wav.arrayBuffer()) }catch(e){ som = null }
+if(!som){ recBpmPronto(g.id, { erro: "wav" }); return }
+}
+
+const pedido = { id: g.id, som: som, taxa: g.taxa, taps: g.taps.slice(), bpm: g.bpm }
+
+if(w){
+try{ w.postMessage(pedido, [som.buffer]); return }
+catch(e){ try{ w.postMessage(pedido); return }catch(e2){} }
+}
+
+/* na página mesmo */
+setTimeout(()=>{
+let r
+try{ r = recBpmAnalisar(som, g.taxa, g.taps, g.bpm) }catch(err){ r = { erro: String((err && err.message) || err) } }
+recBpmPronto(g.id, r)
+}, 30)
+
+}
+
+function recBpmPronto(id, r){
+
+const g = recItens.find(x => x.id === id) || (recBpmRodando && recBpmRodando.id === id ? recBpmRodando : null)
+if(recBpmRodando && recBpmRodando.id === id) recBpmRodando = null
+
+if(g && recItens.includes(g)){
+g.bpmRec = (r && !r.erro)
+? { v: REC_BPM_VERSAO, nitidez: r.nitidez, bpm: r.bpm, nosTaps: r.nosTaps, depois: r.depois, batidas: r.batidas || [], forca: r.forca }
+: { v: REC_BPM_VERSAO, nitidez: "erro", bpm: null, nosTaps: null, depois: null, batidas: [] }
+recGuardar(g)
+if(recAvisoDe === g.id && !recTake) recAvisoTxt = recAvisoSalva(g)
+recDesenharLista()
+if(recAtual === g){ recDesenharBpm(); recDesenharOnda() }
+recDesenhar()
+}
+
+recBpmProxima()
+
+}
+
+/* ---------- o BPM da gravação na tela ---------- */
+
+const recNum = v => v.toFixed(1).replace(".", ",")
+const recDif = d => (d >= 0 ? "+" : "−") + recNum(Math.abs(d))
+
+/* o número que se compara com os taps: o do trecho dos taps, ou o da gravação inteira */
+const recBpmComparar = g => g.bpmRec ? (g.bpmRec.nosTaps != null ? g.bpmRec.nosTaps : g.bpmRec.bpm) : null
+
+/* perto: até 1 BPM; médio: até 3; longe: mais */
+function recBpmClasse(d){
+const a = Math.abs(d)
+return a <= 1 ? "perto" : (a <= 3 ? "medio" : "longe")
+}
+
+function recAvisoSalva(g){
+let s = "Gravação salva: " + recMinSeg(g.dur)
+if(g.bpm) s += ", taps " + recNum(g.bpm)
+const b = recBpmFeito(g) && g.bpmRec.nitidez !== "nada" && g.bpmRec.nitidez !== "erro" ? recBpmComparar(g) : null
+if(b) s += ", gravação " + (g.bpmRec.nitidez === "incerto" ? "≈" : "") + recNum(b)
+return s + (g.bpm || b ? " BPM." : ".")
+}
+
+/* curto, pra lista */
+function recBpmCurto(g){
+if(!recBpmFeito(g)) return " · grav. …"
+const r = g.bpmRec
+if(r.nitidez === "nada" || r.nitidez === "erro" || !recBpmComparar(g)) return " · grav. —"
+return " · grav. " + (r.nitidez === "incerto" ? "≈" : "") + recNum(recBpmComparar(g))
+}
+
+function recDesenharBpm(){
+
+const el = recBpmLinhaEl
+const g = recAtual
+if(!g){ el.innerHTML = ""; return }
+
+if(!recBpmFeito(g)){ el.innerHTML = '<span class="dim">BPM da gravação: calculando…</span>'; return }
+
+const r = g.bpmRec
+if(r.nitidez === "erro"){ el.innerHTML = '<span class="dim">BPM da gravação: não consegui ler esta gravação.</span>'; return }
+if(r.nitidez === "nada" || !recBpmComparar(g)){
+el.innerHTML = '<span class="dim">BPM da gravação: sem batida clara pra medir</span>'
++ "<small>Funciona com ataque que se repete: bumbo, cajón, caixa, o baixo do acordeon. Só acorde segurado, voz ou conversa não dão.</small>"
+return
+}
+
+const b = recBpmComparar(g)
+const aprox = r.nitidez === "incerto" ? "≈" : ""
+let h = "Gravação <b>" + aprox + recNum(b) + "</b>"
+if(g.bpm){
+const d = b - g.bpm
+h += " · taps " + recNum(g.bpm) + ' <span class="' + recBpmClasse(d) + '">(' + recDif(d) + ")</span>"
+}
+
+const linhas = []
+if(r.nosTaps == null) linhas.push("no trecho dos taps não deu pra medir; esse é o da gravação inteira")
+if(r.depois != null){
+const d = r.depois - b
+linhas.push("depois do último tap: " + aprox + recNum(r.depois) + " (" + recDif(d) + (Math.abs(d) >= 1.5 ? (d > 0 ? ", acelerou" : ", caiu") : ", seguiu") + ")")
+}
+if(r.nitidez === "incerto") linhas.push("batida pouco clara: confira ouvindo")
+
+el.innerHTML = h + (linhas.length ? "<small>" + escaparHtml(linhas.join(" · ")) + "</small>" : "")
+
 }
 
 /* ---------- ouvir ---------- */
@@ -12781,6 +13393,8 @@ if(g.musica) sub += " · repertório: " + g.musica.nome + (g.musica.bpm ? " (" +
 recTituloEl.innerHTML = escaparHtml(quando + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "")) + "<small>" + escaparHtml(sub) + "</small>"
 recDesenharLista()
 recDesenharOnda()
+recDesenharBpm()   // v23.0
+recBpmPedir(g)
 }
 
 async function recTocar(desde){
@@ -12918,6 +13532,12 @@ c.fillStyle = "#6a6a6a"
 for(let s = gr.ancora + gr.iv; s < g.dur; s += gr.iv) c.fillRect(x(s), H - 6, 1, 6)
 }
 
+/* v23.0 — as batidas que a página achou na gravação, riscos curtos no alto */
+if(recBpmFeito(g) && g.bpmRec.batidas && g.bpmRec.batidas.length && g.bpmRec.nitidez !== "nada"){
+c.fillStyle = "rgba(90,140,200,.8)"
+g.bpmRec.batidas.forEach(s =>{ if(s >= 0 && s <= g.dur) c.fillRect(Math.round(x(s)), 0, 1, 7) })
+}
+
 /* os taps */
 c.fillStyle = corCss("--good", "#00ff88")
 c.globalAlpha = .75
@@ -13018,7 +13638,7 @@ const d = new Date(g.data)
 const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
 const txt = document.createElement("div")
 txt.className = "recItemTexto"
-txt.innerHTML = escaparHtml(quando + " · " + recMinSeg(g.dur) + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : ""))
+txt.innerHTML = escaparHtml(quando + " · " + recMinSeg(g.dur) + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "") + recBpmCurto(g))
 + "<small>" + escaparHtml(g.taps.length + " taps" + (g.musica ? " · " + g.musica.nome + (g.musica.descricao ? " — " + g.musica.descricao : "") : "")) + "</small>"
 const bt = document.createElement("button")
 bt.innerHTML = "&#9654;"
