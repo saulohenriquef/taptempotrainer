@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v23.1</title>
+<title>Tap Tempo Trainer v23.2</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2969,6 +2969,43 @@ font-size:12px;
 color:var(--dim);
 margin-top:4px;
 }
+
+/* v23.2 — o contínuo: o número da última escuta fica no TAP, e o anel mostra a escuta em andamento */
+#ouvJanelas{
+font-size:12px;
+color:var(--dim);
+margin-top:4px;
+font-variant-numeric:tabular-nums;
+}
+
+#ouvParar{ display:none; }
+#painelOuvirBpm.rodando #ouvParar{ display:inline-block; }
+
+/*
+v23.2 — O OUVIR BPM NO VISOR. Com dois níveis possíveis, os dois lado a
+lado, do mesmo tamanho, em tons apagados pra tela escura: à esquerda o
+que a página escolheu (verde-água), à direita o outro (âmbar). Tocar
+num deles escolhe: ele fica branco e sozinho.
+*/
+#bpmRow.ouvirDuo{
+justify-content:space-between;
+padding:0 4px;
+}
+
+#bpmRow.ouvirDuo #bpmReal,
+#bpmRow.ouvirDuo #bpmRound{
+font-size:44px;
+cursor:pointer;
+}
+
+#bpmRow.ouvirDuo #bpmReal{ color:#7fb8a4; text-align:left; }
+#bpmRow.ouvirDuo #bpmRound{ color:#c7a45e; text-align:right; }
+#bpmRow.ouvirUm #bpmReal{ color:#ffffff; }
+
+@media (max-height:700px){
+#bpmRow.ouvirDuo #bpmReal,
+#bpmRow.ouvirDuo #bpmRound{ font-size:35px; }
+}
 #painelRecShow.gravando #recParar{ display:inline-block; }
 
 #recPlayer{
@@ -3472,7 +3509,15 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div id="ouvCampos">
 
 <div class="row linhaOpcao">
-<span>Ouvir por<small>depois do toque; os 2 s de antes também contam. O microfone é o escolhido no RecShow</small></span>
+<span>Contínuo<small>repete as escutas até você segurar o TAP (hold); cada sessão vai pro histórico</small></span>
+<label class="switch">
+<input type="checkbox" id="ouvContinuo" checked>
+<span class="slider"></span>
+</label>
+</div>
+
+<div class="row linhaOpcao">
+<span>Ouvir por<small>cada escuta; os 2 s de antes também contam. O microfone é o escolhido no RecShow</small></span>
 <span class="campoMs">
 <input type="number" id="ouvTempo" min="4" max="30" step="1" value="10">
 <span class="sufixo">s</span>
@@ -3481,11 +3526,13 @@ num painel dentro da página, e não mais por cima da tela inteira.
 
 <div class="row linhaOpcao">
 <span id="ouvStatus" role="status"></span>
+<button id="ouvParar">Parar e salvar</button>
 </div>
 
 <div id="ouvResultado" hidden>
 <div id="ouvNumero"></div>
 <div id="ouvDetalhe"></div>
+<div id="ouvJanelas"></div>
 <div class="row" style="margin-top:6px">
 <button id="ouvUsar">Pôr no metrônomo</button>
 <button id="ouvTrocar" hidden>Trocar</button>
@@ -3821,7 +3868,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 23.1<br>
+Tap Tempo Trainer • Versão 23.2<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -4179,6 +4226,9 @@ arred = texto -> real em vermelho à esquerda,
 */
 function mostrarBpm(real, arred){
 
+bpmRow.classList.remove("ouvirDuo", "ouvirUm")   // v23.2 — o visor volta a ser do metrônomo
+bpmRealEl.title = ""
+bpmRoundEl.title = ""
 bpmRealEl.innerText = real
 
 if(arred === null){
@@ -6602,6 +6652,7 @@ return index + ")" + nomeTxt + " → " + v.bpm.toFixed(1) + " BPM "
 + sBpm.toFixed(2) + " BPM</span>"
 + "<span style='color:#777'>" + driftTxt + "</span>"
 + "<span style='color:#ccc'>" + notaTxt + "</span>"
++ (v.fonte === "ouvir" ? "<span style='color:#777'> · ouvido (" + (v.escutas || 1) + ((v.escutas || 1) === 1 ? " escuta" : " escutas") + ")</span>" : "")   // v23.2
 + trechosTxt
 
 }).reverse().join("<br>")
@@ -6776,6 +6827,7 @@ linha += confiavel
 }
 
 if(typeof v.nota === "number") linha += "   nota: " + v.nota   // v20.0
+if(v.fonte === "ouvir") linha += "   ouvido pelo Ouvir BPM: " + (v.escutas || 1) + ((v.escutas || 1) === 1 ? " escuta" : " escutas")   // v23.2
 
 if(v.date){
 linha += "   (" + new Date(v.date).toLocaleString("pt-BR") + ")"
@@ -9294,6 +9346,7 @@ return !calibrating && !metronomeRunning && sincAguardandoLargada !== true
 
 function holdTelaArmar(zerada){
 holdTelaCancelar()
+ouvHoldArmar()   // v23.2 — segurar o TAP para o Ouvir BPM contínuo
 if(calibrating) return   // v17.0 — na calibração o TAP é só calibração
 if(mudosRodando()) return   // v20.0
 holdGestoDoZero = !!zerada
@@ -9304,6 +9357,7 @@ if(holdGestoDoZero) holdModoTimer = setTimeout(holdModoAlternar, HOLD_MODO_MS)
 }
 
 function holdTelaCancelar(){
+ouvHoldCancelar()   // v23.2
 if(holdTelaTimer !== null){ clearTimeout(holdTelaTimer); holdTelaTimer = null }
 if(holdModoTimer !== null){ clearTimeout(holdModoTimer); holdModoTimer = null }
 }
@@ -12094,7 +12148,7 @@ for(let i = 0; i < palcoTempos.children.length; i++) palcoTempos.children[i].cla
 }
 
 /* com o visor zerado, o andamento que o ▶ vai tocar, em cinza */
-const visor = bpmRoundEl.innerText || bpmRealEl.innerText
+const visor = bpmRow.classList.contains("ouvirDuo") ? bpmRealEl.innerText : (bpmRoundEl.innerText || bpmRealEl.innerText)   // v23.2
 const armado = !isFinite(parseFloat(visor))
 let txt = armado ? String(sanearBpm(bpmInput.value)) : visor
 if(txt.indexOf(".") >= 0) txt = (Math.round(parseFloat(txt) * 10) / 10).toFixed(1).replace(/\.0$/, "").replace(".", ",")
@@ -13248,10 +13302,10 @@ recChk.onchange = ()=>{
 recCfg.ligado = recChk.checked
 recSalvarCfg()
 if(recCfg.ligado && ouvLigado()){   // v23.1: os dois usam o microfone
+if(ouvSessao) ouvParar("ligou o RecShow")   // v23.2: o que já tinha vai pro histórico
 ouvCfg.ligado = false
 ouvSalvarCfg()
 ouvEscuta = null
-ouvResultado = null
 ouvDesenhar()
 }
 recChk.blur()   // com o foco num campo, as setas do pedal HID não contam
@@ -13708,7 +13762,7 @@ return res
 /* ---------- fim do BPM da gravação ---------- */
 
 /* =====================================
-OUVIR BPM (v23.1)
+OUVIR BPM (v23.1; contínuo e sessões na v23.2)
 ===================================== */
 
 /*
@@ -13718,47 +13772,79 @@ pelo microfone e mostra o andamento dela, sem precisar tapear.
 COMO OUVE. Usa o mesmo microfone do RecShow (o mesmo AudioContext,
 os mesmos 2 s guardados de antes) e o microfone escolhido lá. Os dois
 modos não ficam ligados juntos: ligar um desliga o outro, e o
-microfone continua aberto. O toque pega os 2 s de antes e ouve mais
-o tempo escolhido (10 s de fábrica, de 4 a 30). Depois o cálculo
-(BPM DA GRAVAÇÃO, logo acima) roda num Worker, e o número aparece no
-meio do TAP e no painel.
+microfone continua aberto. Cada escuta pega os 2 s de antes e ouve
+mais o tempo escolhido (10 s de fábrica, de 4 a 30). O cálculo (BPM
+DA GRAVAÇÃO, logo acima) roda num Worker.
 
-O TOQUE CONTINUA SENDO TAP. Nada muda no metrônomo: se você tapear
-junto enquanto ele ouve, os taps contam como sempre, e com 3 ou mais
-eles também guiam o cálculo (metade ou dobro). Taps durante a escuta
-não começam outra; o próximo toque depois do resultado, sim.
+v23.2 — CONTÍNUO (de fábrica). O toque começa uma sessão: uma escuta
+atrás da outra, sem buraco (cada uma também leva os 2 s finais da
+anterior), até você dar o hold: segurar o TAP por 0,3 s, na tela ou
+nas setas do pedal HID. O hold para na hora; a escuta que estava no
+meio entra se já tinha 5 s ou mais. Também param: o botão "Parar e
+salvar", desligar o modo, ligar o RecShow, e 30 min de sessão. Com o
+contínuo desligado, cada toque é uma escuta só, como na v23.1.
 
-METADE OU DOBRO. Sem taps de guia, a página não tem como saber se o
-pulso que você sente é 120 ou 60: fica o mais perto de 110, e o
-painel mostra o outro que a música também aceita ("ou 60, a
-metade"), com um botão pra trocar. "Pôr no metrônomo" leva o número
-mostrado, arredondado, pro campo de BPM, como se você tivesse digitado.
+O NÍVEL NÃO PULA. Na primeira escuta, sem taps, fica o mais perto de
+120, e o painel mostra o outro que a música aceita (metade, dobro):
+"Trocar" passa pro outro, e no contínuo troca a sessão inteira. Da
+segunda escuta em diante, o número da anterior é o guia: a sessão não
+fica pulando entre 60 e 120.
 
-Nada fica gravado: o som da escuta é jogado fora depois do cálculo.
+v23.2 — AS SESSÕES. Cada sessão do Ouvir BPM (contínua ou de uma escuta
+só) vai pro histórico de sessões, como as dos taps, com a marca
+"ouvido": o BPM médio, o desvio entre as escutas, a tendência em BPM
+por minuto e cada escuta como um trecho. Entra no relatório TXT e no
+backup JSON. Com "Nomear sessões" marcado, pede o nome ao parar.
+
+v23.2 — NO VISOR LÁ EM CIMA. Cada resultado vai direto pro visor de BPM
+da barra fixa. Quando a música aceita dois níveis (metade ou dobro), os
+dois aparecem lado a lado, em dois tons apagados (tela escura): à
+esquerda, em verde-água, o que a página escolheu; à direita, em
+âmbar, o outro. Tocar num deles escolhe: ele fica branco e sozinho,
+vai pro metrônomo (como "Pôr no metrônomo") e, no contínuo, as
+escutas seguintes ficam nesse nível, direto em branco. Com um nível
+só, o número já aparece em branco e não mexe no metrônomo. Ao desligar
+o Ouvir BPM, o visor volta ao que mostrava antes.
+
+O TOQUE CONTINUA SENDO TAP. Nada muda no metrônomo: os taps contam como
+sempre, e com 3 ou mais numa escuta eles guiam o nível dela. Taps no
+meio da sessão não começam outra. Os taps da calibração não ouvem.
+
+Nada fica gravado: o som de cada escuta é jogado fora depois da conta.
 */
 
 var OUV_CHAVE = "tapTempoTrainer.ouvirbpm.v1"
 var OUV_TEMPO_MIN = 4, OUV_TEMPO_MAX = 30
+var OUV_PARCIAL_MIN_S = 5          // a escuta cortada pelo hold entra se tinha isto
+var OUV_SESSAO_MAX_MS = 30 * 60000
+var OUV_HOLD_MS = 300              // o mesmo hold da tela (HOLD_TELA_MS)
 
 /* var, e não let: o recDesenhar() do RecShow pergunta por elas antes desta parte rodar */
-var ouvCfg = { ligado:false, tempo:10 }
-var ouvEscuta = null       // { partes, n, perf0, ini, ate, taps }
-var ouvCalculando = false
-var ouvResultado = null    // o que o cálculo devolveu, + taps e mostrandoAlt
+var ouvCfg = { ligado:false, tempo:10, continuo:true }
+var ouvEscuta = null       // { partes, n, perf0, ini, ate, taps, num }
+var ouvSessao = null       // { data, ini, janelas, pendentes, parando, guia, num }
+var ouvCalculando = false  // uma escuta só: a conta em andamento
+var ouvResultado = null    // o que aparece no painel
 var ouvAvisoTxt = ""
+var ouvHoldTimer = null
+var ouvEscolhido = false   // v23.2 — tocou num dos dois números do visor (vale até a próxima sessão)
+var ouvVisorAntes = null   // o que o visor mostrava antes do Ouvir BPM tomar conta
 
 /* uma function (sobe pro começo do script): o RecShow chama antes desta parte rodar */
 function ouvLigado(){ return !!(ouvCfg && ouvCfg.ligado) }
 
-const painelOuv   = document.getElementById("painelOuvirBpm")
-const ouvChk      = document.getElementById("ouvChk")
-const ouvTempoEl  = document.getElementById("ouvTempo")
-const ouvStatusEl = document.getElementById("ouvStatus")
-const ouvResEl    = document.getElementById("ouvResultado")
-const ouvNumeroEl = document.getElementById("ouvNumero")
-const ouvDetEl    = document.getElementById("ouvDetalhe")
-const ouvUsarBt   = document.getElementById("ouvUsar")
-const ouvTrocarBt = document.getElementById("ouvTrocar")
+const painelOuv    = document.getElementById("painelOuvirBpm")
+const ouvChk       = document.getElementById("ouvChk")
+const ouvContChk   = document.getElementById("ouvContinuo")
+const ouvTempoEl   = document.getElementById("ouvTempo")
+const ouvStatusEl  = document.getElementById("ouvStatus")
+const ouvPararBt   = document.getElementById("ouvParar")
+const ouvResEl     = document.getElementById("ouvResultado")
+const ouvNumeroEl  = document.getElementById("ouvNumero")
+const ouvDetEl     = document.getElementById("ouvDetalhe")
+const ouvJanelasEl = document.getElementById("ouvJanelas")
+const ouvUsarBt    = document.getElementById("ouvUsar")
+const ouvTrocarBt  = document.getElementById("ouvTrocar")
 
 function ouvLerCfg(){
 try{
@@ -13766,6 +13852,7 @@ const o = JSON.parse(localStorage.getItem(OUV_CHAVE) || "null")
 if(!o || typeof o !== "object") return
 if(typeof o.ligado === "boolean") ouvCfg.ligado = o.ligado
 if(isFinite(o.tempo)) ouvCfg.tempo = Math.max(OUV_TEMPO_MIN, Math.min(OUV_TEMPO_MAX, Math.round(o.tempo)))
+if(typeof o.continuo === "boolean") ouvCfg.continuo = o.continuo
 }catch(e){}
 }
 
@@ -13837,10 +13924,16 @@ setTimeout(()=> res(bpmNaPagina(pedido)), 30)
 
 /* ---------- a escuta ---------- */
 
-function ouvAnexar(p){
-if(ouvEscuta.n === 0) ouvEscuta.perf0 = p.perf
-ouvEscuta.partes.push(p.dados)
-ouvEscuta.n += p.dados.length
+function ouvAnexar(e, p){
+if(e.n === 0) e.perf0 = p.perf
+e.partes.push(p.dados)
+e.n += p.dados.length
+}
+
+function ouvComecarEscuta(ini, num){
+ouvEscuta = { partes: [], n: 0, perf0: 0, ini: ini, ate: ini + ouvCfg.tempo * 1000, taps: [], num: num || 1 }
+/* os 2 s de antes (no contínuo, os 2 s finais da escuta anterior) */
+recPre.forEach(p => ouvAnexar(ouvEscuta, p))
 }
 
 /* chamada pelo handleTap() a cada tap fora da calibração */
@@ -13853,12 +13946,15 @@ recRetomar()
 
 /* ouvindo: o tap só conta como tap (e como guia do cálculo) */
 if(ouvEscuta){ ouvEscuta.taps.push(agora); return }
-if(ouvCalculando) return
+if(ouvSessao || ouvCalculando) return
 
 if(recEstado !== "armado" || !recCtx){ ouvDesenhar(); return }
 
-ouvEscuta = { partes: [], n: 0, perf0: 0, ini: agora, ate: agora + ouvCfg.tempo * 1000, taps: [agora] }
-recPre.forEach(p => ouvAnexar(p))
+ouvEscolhido = false
+ouvSessao = { data: Date.now(), ini: agora, janelas: [], pendentes: 0, parando: false, guia: null, num: 0, continuo: ouvCfg.continuo }
+ouvComecarEscuta(agora, 1)
+ouvEscuta.taps.push(agora)
+ouvSessao.num = 1
 ouvResultado = null
 ouvAvisoTxt = ""
 ouvDesenhar()
@@ -13868,27 +13964,47 @@ ouvDesenhar()
 /* chamada pelo recReceber() a cada bloco do microfone */
 function ouvReceber(parte){
 if(!ouvEscuta) return
-ouvAnexar(parte)
+ouvAnexar(ouvEscuta, parte)
 ouvVerificar()
 }
 
 /* e a cada 120 ms, junto do RecShow */
 function ouvVerificar(){
-if(!ouvEscuta) return
+if(!ouvEscuta){ if(ouvSessao) ouvDesenhar(); return }
 const coberto = ouvEscuta.n ? ouvEscuta.perf0 + ouvEscuta.n / recTaxa * 1000 : -Infinity
-if(coberto >= ouvEscuta.ate || performance.now() - ouvEscuta.ate > REC_ESPERA_MS || !recCtx) ouvFechar()
-else ouvDesenhar()
+if(coberto >= ouvEscuta.ate || performance.now() - ouvEscuta.ate > REC_ESPERA_MS || !recCtx) ouvFecharEscuta(false)
+else{
+if(ouvSessao && ouvSessao.continuo && performance.now() - ouvSessao.ini > OUV_SESSAO_MAX_MS){ ouvParar("o limite de 30 min"); return }
+ouvDesenhar()
+}
 }
 
-function ouvFechar(){
+/* fecha a escuta atual; no contínuo, a próxima começa na hora (cortada = parou no meio) */
+function ouvFecharEscuta(cortada){
 
 const e = ouvEscuta
 ouvEscuta = null
-if(!e) return
+const s = ouvSessao
+if(!e || !s) return
 
-const total = Math.max(0, Math.min(e.n, Math.round((e.ate - e.perf0) / 1000 * recTaxa)))
-if(total < recTaxa * 3){
+const fim = cortada ? Math.min(e.ate, e.perf0 + e.n / recTaxa * 1000) : e.ate
+const total = Math.max(0, Math.min(e.n, Math.round((fim - e.perf0) / 1000 * recTaxa)))
+
+/* a próxima escuta, sem buraco */
+if(!cortada && s.continuo && !s.parando && recCtx){
+s.num++
+ouvComecarEscuta(e.ate, s.num)
+}
+/* o microfone caiu no meio da sessão: ela para com o que tinha */
+if(!recCtx && s.continuo && !s.parando){ s.parando = true; s.motivo = "o microfone parou" }
+
+const minimo = cortada ? (OUV_PARCIAL_MIN_S + 2) : 3   // segundos (cortada: os 2 s de antes não contam)
+if(total < recTaxa * minimo){
+if(!cortada && !s.janelas.length && !s.pendentes && !ouvEscuta){
 ouvResultado = { erro: "O som não chegou (o microfone estava parado?). Toque de novo." }
+ouvSessao = null
+}
+ouvTalvezSalvar()
 ouvDesenhar()
 return
 }
@@ -13908,23 +14024,149 @@ for(let i = 0; i < total; i++){ const a = Math.abs(som[i]); if(a > pico) pico = 
 const ganho = pico > 0 ? Math.min(8, 29000 / pico) : 1
 if(ganho > 1.05) for(let i = 0; i < total; i++) som[i] = Math.round(som[i] * ganho)
 
-/* os taps de durante a escuta: com 3 ou mais, guiam metade ou dobro */
+/* o guia do nível: os taps da escuta (3 ou mais) ou o número da escuta anterior */
 const tapsMs = e.taps.map(p => Math.round(p - e.perf0))
 const ivs = []
 for(let i = 1; i < e.taps.length; i++){ const iv = e.taps[i] - e.taps[i - 1]; if(iv >= 120 && iv <= 2000) ivs.push(iv) }
 const bpmTaps = (e.taps.length >= 3 && ivs.length >= 2) ? 60000 / average(ivs) : null
+const guia = bpmTaps || s.guia
 
-ouvCalculando = true
+const meio = ((e.ini + fim) / 2 - s.ini) / 1000   // o meio da escuta, em s desde o começo da sessão
+s.pendentes++
+if(!s.continuo) ouvCalculando = true
 ouvDesenhar()
 
-bpmCalcular(som, recTaxa, bpmTaps ? tapsMs : [], bpmTaps).then(r =>{
-ouvCalculando = false
-ouvResultado = (r && !r.erro)
-? Object.assign({}, r, { taps: bpmTaps, mostrandoAlt: false })
-: { erro: "Não consegui calcular. Toque de novo." }
+bpmCalcular(som, recTaxa, bpmTaps ? tapsMs : [], guia).then(r =>{
+s.pendentes--
+if(!s.continuo) ouvCalculando = false
+if(r && !r.erro){
+const j = { t: meio, bpm: r.bpm, alternativa: r.alternativa, relacao: r.relacao, nitidez: r.nitidez, taps: bpmTaps, batidas: (r.batidas || []).length, num: e.num }
+s.janelas.push(j)
+s.janelas.sort((a, b) => a.num - b.num)
+if(r.bpm && r.nitidez !== "nada") s.guia = r.bpm
+ouvResultado = Object.assign({}, r, { taps: bpmTaps, mostrandoAlt: false })
+ouvVisor()
+}else if(!s.continuo){
+ouvResultado = { erro: "Não consegui calcular. Toque de novo." }
+}
+if(!s.continuo) s.parando = true
+ouvTalvezSalvar()
 ouvDesenhar()
 })
 
+}
+
+/* para a sessão: o hold, o botão, desligar o modo, ligar o RecShow */
+function ouvParar(motivo){
+const s = ouvSessao
+if(!s || s.parando) return
+s.parando = true
+s.motivo = motivo || ""
+if(ouvEscuta) ouvFecharEscuta(true)
+ouvTalvezSalvar()
+ouvDesenhar()
+}
+
+/* quando a sessão parou e as contas acabaram: o resumo e a sessão no histórico */
+function ouvTalvezSalvar(){
+
+const s = ouvSessao
+if(!s || !s.parando || s.pendentes > 0 || ouvEscuta) return
+ouvSessao = null
+
+const boas = s.janelas.filter(j => j.bpm && j.nitidez !== "nada")
+if(!boas.length){
+ouvResultado = s.janelas.length ? Object.assign({}, s.janelas[s.janelas.length - 1], { mostrandoAlt: false }) : ouvResultado
+if(s.continuo) ouvAvisoTxt = "Nenhuma escuta achou batida clara: a sessão não foi salva."
+return
+}
+
+const bpms = boas.map(j => j.bpm)
+const media = average(bpms)
+const ultima = boas[boas.length - 1]
+
+/* a tendência: a reta do BPM pelo tempo, em BPM por minuto */
+let drift = null, driftSe = null
+if(boas.length >= 3){
+const n = boas.length
+const mt = average(boas.map(j => j.t)), mb = media
+let sxy = 0, sxx = 0
+boas.forEach(j =>{ sxy += (j.t - mt) * (j.bpm - mb); sxx += (j.t - mt) * (j.t - mt) })
+if(sxx > 0){
+const b = sxy / sxx
+const res = boas.reduce((a, j) => a + Math.pow(j.bpm - (mb + b * (j.t - mt)), 2), 0)
+const se = Math.sqrt(res / Math.max(1, n - 2) / sxx)
+drift = b * 60
+driftSe = se * 60
+}
+}
+
+let nome = ""
+if(nomearChk.checked){
+const digitado = prompt("Nome desta sessão do Ouvir BPM (ex.: nome da música):", "")
+if(digitado) nome = digitado.trim().slice(0, 40)
+}
+
+const ints = bpms.map(b => 60000 / b)
+const sessaoSalva = {
+bpm: media,
+std: bpms.length > 1 ? stdDev(ints) : 0,
+stdBpm: bpms.length > 1 ? stdDev(bpms) : 0,
+drift: drift,
+driftSe: driftSe,
+trechos: boas.map(j => ({ bpm: j.bpm, n: Math.max(1, j.batidas || 1), sigma: 0 })),
+nome: nome,
+nota: null,
+fugas: [],
+fonte: "ouvir",                 // v23.2
+escutas: boas.length,
+segundosPorEscuta: ouvCfg.tempo,
+date: s.data
+}
+sessionHistory.push(sessaoSalva)
+saveSessions()
+updateSessionHistory()
+
+/* uma escuta só: o painel fica com o resultado dela (com os taps junto); o contínuo mostra a média */
+if(!s.continuo){
+if(ouvResultado && !ouvResultado.erro) ouvResultado.salva = sessaoSalva
+ouvAvisoTxt = ""
+return
+}
+
+ouvResultado = {
+bpm: media,
+alternativa: ultima.alternativa ? media * (ultima.alternativa / ultima.bpm) : null,
+relacao: ultima.relacao,
+nitidez: boas.some(j => j.nitidez === "firme") ? "firme" : "incerto",
+taps: null,
+mostrandoAlt: false,
+sessao: { escutas: boas.length, drift: drift, driftSe: driftSe, bpms: bpms, salva: sessaoSalva }
+}
+ouvVisor()
+ouvAvisoTxt = "Sessão salva: " + boas.length + (boas.length === 1 ? " escuta" : " escutas") + ", " + recNumOuv(media) + " BPM" + (s.motivo ? " (parou: " + s.motivo + ")" : "") + "."
+
+}
+
+/* ---------- o hold ---------- */
+
+/* chamada pelo holdTelaArmar(): segurar o TAP 0,3 s para a sessão contínua */
+function ouvHoldArmar(){
+ouvHoldCancelar()
+if(!ouvLigado() || !ouvSessao || !ouvSessao.continuo || ouvSessao.parando) return
+/* o aperto que começou a sessão não é o hold que para */
+if(performance.now() - ouvSessao.ini < 60) return
+ouvHoldTimer = setTimeout(()=>{
+ouvHoldTimer = null
+/* o mesmo aperto não troca o modo hold (o gesto de 1 s com a página zerada) */
+if(holdModoTimer !== null){ clearTimeout(holdModoTimer); holdModoTimer = null }
+if(navigator.vibrate) navigator.vibrate([30, 40, 30])
+ouvParar("hold")
+}, OUV_HOLD_MS)
+}
+
+function ouvHoldCancelar(){
+if(ouvHoldTimer !== null){ clearTimeout(ouvHoldTimer); ouvHoldTimer = null }
 }
 
 /* ---------- a tela ---------- */
@@ -13938,30 +14180,44 @@ if(!r.mostrandoAlt || !r.alternativa) return { bpm: r.bpm, outro: r.alternativa,
 return { bpm: r.alternativa, outro: r.bpm, rel: OUV_TROCA[r.relacao] }
 }
 
+const recNumOuv = v => v.toFixed(1).replace(".", ",")
+
 function ouvDesenhar(){
 
 const on = ouvLigado()
 painelOuv.classList.toggle("ligado", on)
+painelOuv.classList.toggle("rodando", !!ouvSessao && ouvSessao.continuo && !ouvSessao.parando)
 ouvChk.checked = on
+ouvContChk.checked = ouvCfg.continuo
 
 if(!on){
-tapButton.classList.remove("ouvir", "ouvirEscutando", "ouvirPronto", "ouvirErro")
+tapButton.classList.remove("ouvir", "ouvirEscutando", "ouvirPronto", "ouvirErro", "ouvirContinuo")
 ouvResEl.hidden = true
 return
 }
 
-let texto = "BPM", resta = 0, status = "", classe = "", escutando = false, pronto = false
+let texto = "BPM", resta = 0, status = "", classe = "", anel = false, numero = false
 const r = ouvResultado
+const s = ouvSessao
+const continuo = !!(s && s.continuo)
+const ultimoBom = s ? s.janelas.filter(j => j.bpm && j.nitidez !== "nada").slice(-1)[0] : null
 
 if(ouvEscuta){
 const falta = Math.max(0, ouvEscuta.ate - performance.now()) / 1000
-escutando = true
+anel = true
 resta = falta / ouvCfg.tempo
+const n = ouvEscuta.taps.length - (ouvEscuta.num === 1 ? 1 : 0)
+if(continuo){
+if(ultimoBom){ texto = String(Math.round(ouvNumeros(r && r.bpm ? r : ultimoBom).bpm)); numero = true }
+else texto = "···"
+status = "Contínuo · escuta " + ouvEscuta.num + " · faltam " + Math.ceil(falta) + " s · segure o TAP (hold) pra parar"
+}else{
 texto = String(Math.ceil(falta))
-const n = ouvEscuta.taps.length - 1
-status = "Ouvindo… faltam " + Math.ceil(falta) + " s" + (n > 0 ? " · " + n + (n === 1 ? " tap junto" : " taps junto") : "")
+status = "Ouvindo… faltam " + Math.ceil(falta) + " s"
+}
+if(n > 0) status += " · " + n + (n === 1 ? " tap junto" : " taps junto")
 classe = "gravando"
-}else if(ouvCalculando){
+}else if(ouvCalculando || (s && s.pendentes > 0)){
 texto = "···"
 status = "Calculando o BPM…"
 }else if(recEstado === "abrindo"){
@@ -13972,26 +14228,39 @@ texto = "MIC"
 status = recErroTxt
 classe = "erro"
 }else{
-if(r && !r.erro && r.nitidez !== "nada" && r.bpm){ texto = String(Math.round(ouvNumeros(r).bpm)); pronto = true }
+if(r && !r.erro && r.nitidez !== "nada" && r.bpm){ texto = String(Math.round(ouvNumeros(r).bpm)); numero = true }
 status = (recCtx && recCtx.state === "suspended")
 ? "Toque na tela uma vez pra liberar o microfone (o tap do pedal sozinho não libera)."
-: "Pronto: um toque no TAP ouve a música."
+: (ouvCfg.continuo ? "Pronto: um toque no TAP começa; o hold para e salva." : "Pronto: um toque no TAP ouve a música.")
 if(r && r.erro) status = r.erro + " " + status
 if(ouvAvisoTxt) status = ouvAvisoTxt + " " + status
 }
 
 tapButton.classList.add("ouvir")
-tapButton.classList.toggle("ouvirEscutando", escutando)
-tapButton.classList.toggle("ouvirPronto", pronto)
-tapButton.classList.toggle("ouvirErro", recEstado === "erro" && !escutando)
+tapButton.classList.toggle("ouvirEscutando", anel)
+tapButton.classList.toggle("ouvirPronto", numero)
+tapButton.classList.toggle("ouvirContinuo", continuo)
+tapButton.classList.toggle("ouvirErro", recEstado === "erro" && !anel)
 recMarcaEl.style.setProperty("--resta", resta.toFixed(3))
 if(recTextoEl.textContent !== texto) recTextoEl.textContent = texto
 if(ouvStatusEl.textContent !== status) ouvStatusEl.textContent = status
 ouvStatusEl.className = classe
+ouvPararBt.hidden = !(continuo && !s.parando)
 
 /* o resultado */
-const mostrar = !!(r && !r.erro) && !escutando && !ouvCalculando
+const mostrar = !!(r && !r.erro) && !(ouvCalculando && !continuo) && !(ouvEscuta && !continuo)
 ouvResEl.hidden = !mostrar
+
+/* as escutas da sessão em andamento (ou da última) */
+const lista = s ? s.janelas.map(j => (j.bpm && j.nitidez !== "nada") ? j.bpm : null) : (r && r.sessao ? r.sessao.bpms : [])
+let jt = ""
+if(continuo || lista.length > 1){
+jt = lista.length
+? "Escutas: " + lista.slice(-8).map(b => b ? recNumOuv(b) : "—").join(" · ") + (lista.length > 8 ? " (as últimas 8 de " + lista.length + ")" : "")
+: "Escutas: a primeira ainda não acabou"
+}
+if(ouvJanelasEl.textContent !== jt) ouvJanelasEl.textContent = jt
+
 if(!mostrar) return
 
 if(r.nitidez === "nada" || !r.bpm){
@@ -14004,10 +14273,14 @@ return
 
 const v = ouvNumeros(r)
 const aprox = r.nitidez === "incerto" ? "≈" : ""
-ouvNumeroEl.innerHTML = aprox + recNumOuv(v.bpm) + " <small>BPM</small>"
+ouvNumeroEl.innerHTML = aprox + recNumOuv(v.bpm) + " <small>BPM" + (r.sessao ? " · média" : "") + "</small>"
 const det = []
 if(v.outro) det.push("ou " + recNumOuv(v.outro) + " (" + (OUV_NOMES[v.rel] || v.rel) + "), se você sente o pulso assim")
 if(r.taps) det.push("seus taps junto: " + recNumOuv(r.taps) + " (" + ((v.bpm - r.taps) >= 0 ? "+" : "−") + recNumOuv(Math.abs(v.bpm - r.taps)) + ")")
+if(r.sessao && typeof r.sessao.drift === "number"){
+const conf = typeof r.sessao.driftSe !== "number" || Math.abs(r.sessao.drift) > r.sessao.driftSe
+det.push(conf ? "tendência " + (r.sessao.drift > 0 ? "+" : "−") + recNumOuv(Math.abs(r.sessao.drift)) + " BPM/min" : "sem tendência clara")
+}
 if(r.nitidez === "incerto") det.push("batida pouco clara: confira")
 ouvDetEl.textContent = det.join(" · ")
 ouvUsarBt.hidden = false
@@ -14017,7 +14290,72 @@ if(v.outro) ouvTrocarBt.textContent = "Trocar por " + Math.round(v.outro)
 
 }
 
-const recNumOuv = v => v.toFixed(1).replace(".", ",")
+/* ---------- o visor lá em cima (v23.2) ---------- */
+
+const ouvFmtVisor = v => v.toFixed(1)
+
+function ouvVisor(){
+if(!ouvLigado()) return
+const r = ouvResultado
+if(!r || r.erro || !r.bpm || r.nitidez === "nada") return
+const v = ouvNumeros(r)
+const naTela = bpmRow.classList.contains("ouvirDuo") || bpmRow.classList.contains("ouvirUm")
+if(!naTela && !ouvVisorAntes){
+ouvVisorAntes = {
+real: bpmRealEl.innerText, round: bpmRoundEl.innerText,
+dividido: bpmRow.classList.contains("dividido"), etiqueta: roundedDisplay.innerText
+}
+}
+bpmRow.classList.remove("dividido")
+if(v.outro && !ouvEscolhido){
+bpmRow.classList.remove("ouvirUm")
+bpmRow.classList.add("ouvirDuo")
+bpmRealEl.innerText = ouvFmtVisor(v.bpm)
+bpmRoundEl.innerText = ouvFmtVisor(v.outro)
+bpmRealEl.title = "Tocar pra escolher este"
+bpmRoundEl.title = "Tocar pra escolher este (" + (OUV_NOMES[v.rel] || v.rel) + ")"
+}else{
+bpmRow.classList.remove("ouvirDuo")
+bpmRow.classList.add("ouvirUm")
+bpmRealEl.innerText = ouvFmtVisor(v.bpm)
+bpmRoundEl.innerText = ""
+bpmRealEl.title = ""
+bpmRoundEl.title = ""
+}
+roundedDisplay.innerText = (v.outro && !ouvEscolhido) ? "ouvido · toque no certo" : "ouvido"
+}
+
+/* tocar num dos dois números: ele fica branco, vai pro metrônomo, e o nível fica esse */
+function ouvVisorEscolher(qual){
+if(!bpmRow.classList.contains("ouvirDuo")) return
+const r = ouvResultado
+if(!r || !r.bpm) return
+if(qual === "outro") ouvTrocarBt.onclick()
+ouvEscolhido = true
+const b = Math.round(ouvNumeros(ouvResultado).bpm)
+aplicarBpm(b)
+ouvAvisoTxt = "Escolhido " + b + ": foi pro metrônomo."
+ouvVisor()
+ouvDesenhar()
+}
+
+bpmRealEl.addEventListener("click", ()=> ouvVisorEscolher("este"))
+bpmRoundEl.addEventListener("click", ()=> ouvVisorEscolher("outro"))
+
+/* desligando: o visor volta ao que mostrava antes */
+function ouvVisorDevolver(){
+const naTela = bpmRow.classList.contains("ouvirDuo") || bpmRow.classList.contains("ouvirUm")
+bpmRow.classList.remove("ouvirDuo", "ouvirUm")
+bpmRealEl.title = ""
+bpmRoundEl.title = ""
+if(naTela && ouvVisorAntes){
+bpmRealEl.innerText = ouvVisorAntes.real
+bpmRoundEl.innerText = ouvVisorAntes.round
+bpmRow.classList.toggle("dividido", ouvVisorAntes.dividido)
+roundedDisplay.innerText = ouvVisorAntes.etiqueta
+}
+ouvVisorAntes = null
+}
 
 /* ---------- os controles ---------- */
 
@@ -14037,8 +14375,10 @@ ouvAvisoTxt = "O RecShow foi desligado: os dois usam o microfone."
 recFecharMicDepois = false
 if(!recStream && recEstado !== "abrindo") recAbrirMic()
 }else{
+/* desligar no meio de uma sessão: salva o que já tinha */
+if(ouvSessao) ouvParar("desligou o modo")
 ouvEscuta = null
-ouvResultado = null
+ouvVisorDevolver()
 if(!recCfg.ligado){
 if(recEstado === "erro") recEstado = "desligado"
 if(recFechando.length) recFecharMicDepois = true
@@ -14047,6 +14387,13 @@ else if(recStream || recCtx){ recFecharMic(); recEstado = "desligado" }
 }
 recDesenhar()
 recDesenharLista()
+ouvDesenhar()
+}
+
+ouvContChk.onchange = ()=>{
+ouvCfg.continuo = ouvContChk.checked
+ouvSalvarCfg()
+ouvContChk.blur()
 ouvDesenhar()
 }
 
@@ -14059,6 +14406,11 @@ ouvTempoEl.blur()
 ouvDesenhar()
 }
 
+ouvPararBt.onclick = ()=>{
+ouvPararBt.blur()
+ouvParar("")
+}
+
 ouvUsarBt.onclick = ()=>{
 const r = ouvResultado
 if(!r || !r.bpm) return
@@ -14069,11 +14421,44 @@ ouvUsarBt.blur()
 ouvDesenhar()
 }
 
+/* trocar pelo outro nível: no contínuo, a sessão inteira (e o guia das próximas escutas) */
 ouvTrocarBt.onclick = ()=>{
 const r = ouvResultado
-if(!r || !r.alternativa) return
+if(!r || !r.alternativa || !r.bpm) return
+const k = r.alternativa / r.bpm
+const s = ouvSessao
+if(s){
+s.janelas.forEach(j =>{
+if(!j.bpm) return
+const antes = j.bpm
+j.bpm = j.bpm * k
+j.alternativa = antes
+j.relacao = OUV_TROCA[j.relacao] || j.relacao
+})
+if(s.guia) s.guia *= k
+ouvResultado = Object.assign({}, r, { bpm: r.alternativa, alternativa: r.bpm, relacao: OUV_TROCA[r.relacao] || r.relacao, mostrandoAlt: false })
+}else if(((r.sessao && r.sessao.salva) || r.salva) && sessionHistory.includes((r.sessao && r.sessao.salva) || r.salva)){
+/* a sessão já salva troca junto, pra o histórico dizer o mesmo que a tela */
+const v = (r.sessao && r.sessao.salva) || r.salva
+v.bpm *= k
+v.stdBpm *= k
+v.std /= k
+if(typeof v.drift === "number") v.drift *= k
+if(typeof v.driftSe === "number") v.driftSe *= k
+v.trechos.forEach(t =>{ t.bpm *= k })
+saveSessions()
+updateSessionHistory()
+if(r.sessao){
+r.sessao.bpms = r.sessao.bpms.map(b => b * k)
+if(typeof r.sessao.drift === "number") r.sessao.drift *= k
+if(typeof r.sessao.driftSe === "number") r.sessao.driftSe *= k
+}
+ouvResultado = Object.assign({}, r, { bpm: r.alternativa, alternativa: r.bpm, relacao: OUV_TROCA[r.relacao] || r.relacao, mostrandoAlt: false })
+}else{
 r.mostrandoAlt = !r.mostrandoAlt
+}
 ouvTrocarBt.blur()
+if(bpmRow.classList.contains("ouvirDuo") || bpmRow.classList.contains("ouvirUm")) ouvVisor()
 ouvDesenhar()
 }
 
@@ -14127,8 +14512,8 @@ const ABAS = {
 pessoal: [],
 tocar:   ["pendulo", "celulas", "tempos", "tendencia"],
 analise: ["trecho", "analise", "grafico"],
-estudo:  ["atalhos", "estudo"],
-sessoes: ["recshow", "ouvirbpm", "notas", "sessoes"],
+estudo:  ["atalhos", "estudo", "recshow", "ouvirbpm"],   // v23.2: o RecShow e o Ouvir BPM vieram da aba Sessões
+sessoes: ["notas", "sessoes"],
 ajustes: ["pagina", "tela", "bluetooth", "latencia"]
 }
 const NOMES_ABAS = { pessoal:"Pessoal", tocar:"Tocar", analise:"Análise", estudo:"Estudo", sessoes:"Sessões", ajustes:"Ajustes" }
