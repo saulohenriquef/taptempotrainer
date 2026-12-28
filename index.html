@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v23.3</title>
+<title>Tap Tempo Trainer v23.4</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -3895,7 +3895,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 23.3<br>
+Tap Tempo Trainer • Versão 23.4<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -13394,12 +13394,13 @@ ouve a própria gravação e tira o andamento dela, sem servidor e sem
 internet, pra pôr ao lado do BPM dos taps.
 
 COMO ACHA AS BATIDAS
-1. A CURVA DOS ATAQUES. A gravação é cortada em janelas de 43 ms, a
-   cada 10 ms. Em cada uma, o espectro (FFT) em escala de log; a
-   curva soma o quanto cada faixa de frequência SUBIU em relação à
-   janela anterior (fluxo espectral). Bumbo, cajón, caixa, palheta,
-   o baixo do acordeon: tudo que ataca vira um pico. Som que só
-   continua (um acorde segurado, uma vogal) não sobe e não conta.
+1. A CURVA DOS ATAQUES (refeita na v23.4). A gravação é cortada em
+   janelas de 43 ms, a cada 10 ms. Em cada uma, o espectro (FFT) em
+   faixas de escala musical, cada faixa medida pelo nível dela mesma; a
+   curva soma o quanto cada faixa SUBIU em relação a 20 ms antes (fluxo
+   espectral) e é suavizada. Bumbo, cajón, caixa, palheta, o baixo do
+   acordeon: tudo que ataca vira um pico. Som que só continua (um
+   acorde segurado, uma vogal) não sobe e não conta.
 2. O ANDAMENTO. Em trechos de 8 s, a curva é comparada com ela mesma
    deslocada (autocorrelação): o deslocamento em que ela mais se
    repete é o tempo entre batidas. Somando os trechos, sai o
@@ -13417,9 +13418,10 @@ COMO ACHA AS BATIDAS
    batidas, o erro fica em décimos.
 
 v23.1 — o mesmo cálculo serve ao modo Ouvir BPM, que ouve a música
-sem taps. Sem taps, o nível sai de um palpite largo em torno de 120,
+sem taps. Sem taps, o nível sai de 19 pistas do próprio som (v23.4,
+em recBpmPistas; antes era um palpite em torno de 120),
 e a análise também devolve o outro nível que a gravação aceita
-(metade, dobro, 2/3 ou 3/2), pra você escolher o que sente.
+(metade, dobro, 2/3, 3/2, triplo ou um terço), pra você escolher o que sente.
 
 O QUE MOSTRA
   gravação          o andamento da gravação inteira
@@ -13436,7 +13438,7 @@ Roda num Worker, fora da página: o metrônomo e o pedal não sentem.
 Num computador, 5 min de gravação levam uns 2 s; no celular, mais.
 */
 
-const REC_BPM_VERSAO = 2
+const REC_BPM_VERSAO = 3
 
 function recBpmFft(re, im){
 const n = re.length
@@ -13464,39 +13466,92 @@ re[i] += xr; im[i] += xi
 }
 }
 
-/* 1. a curva dos ataques, a 100 quadros por segundo */
+/*
+1. a curva dos ataques, a 100 quadros por segundo (refeita na v23.4)
+   - o espectro é somado em faixas de escala musical (1/6 de oitava, de
+     30 Hz a 8 kHz): antes eram faixas iguais em Hz, e o chiado do agudo
+     pesava mais que o bumbo
+   - cada faixa é medida pelo nível médio dela mesma: música baixa ou
+     longe do microfone vale tanto quanto música alta
+   - a subida é medida contra 2 quadros atrás e a curva é suavizada
+     (uns 30 ms): o ruído de fundo treme de um quadro pro outro, a
+     batida não
+*/
 function recBpmCurva(som, taxa){
 
 const fps = 100
 const passo = taxa / fps
 const N = taxa > 16000 ? 1024 : 512
+const ATRAS = 2
 const esc = (som instanceof Int16Array) ? 1 / 32768 : 1
 const nq = som.length >= N ? Math.floor((som.length - N) / passo) + 1 : 0
 const jan = new Float64Array(N)
 for(let i = 0; i < N; i++) jan[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)
-const kMax = Math.min(N / 2, Math.round(8000 / taxa * N))
-let ant = new Float64Array(kMax), atu = new Float64Array(kMax)
-const re = new Float64Array(N), im = new Float64Array(N)
-const fluxo = new Float64Array(nq)
 
-for(let q = 0; q < nq; q++){
-const ini = Math.round(q * passo)
-for(let i = 0; i < N; i++){ re[i] = som[ini + i] * esc * jan[i]; im[i] = 0 }
+/* os limites das faixas, em pontos do espectro */
+const lim = [1]
+for(let f = 30; f < Math.min(8000, taxa / 2); f *= Math.pow(2, 1 / 6)){
+const k = Math.round(f / taxa * N)
+if(k > lim[lim.length - 1]) lim.push(k)
+}
+const B = lim.length - 1
+
+/* o nível de cada faixa em cada quadro; dois quadros por FFT (um na parte real, outro na imaginária) */
+const E = new Float32Array(nq * B)
+const re = new Float64Array(N), im = new Float64Array(N)
+for(let q = 0; q < nq; q += 2){
+const a = Math.round(q * passo), b = Math.round((q + 1) * passo), dois = q + 1 < nq
+for(let i = 0; i < N; i++){
+re[i] = som[a + i] * esc * jan[i]
+im[i] = dois ? som[b + i] * esc * jan[i] : 0
+}
 recBpmFft(re, im)
+for(let f = 0; f < B; f++){
+let x = 0, y = 0
+for(let k = lim[f]; k < lim[f + 1]; k++){
+const ar = re[k] + re[N - k], ai = im[k] - im[N - k]
+const br = im[k] + im[N - k], bi = re[N - k] - re[k]
+x += ar * ar + ai * ai
+y += br * br + bi * bi
+}
+const nb = lim[f + 1] - lim[f]
+E[q * B + f] = Math.sqrt(x / nb) / 2
+if(dois) E[(q + 1) * B + f] = Math.sqrt(y / nb) / 2
+}
+}
+
+/* em log, medida pelo nível médio da própria faixa */
+const nivel = new Float64Array(B)
+for(let f = 0; f < B; f++){
+for(let q = 0; q < nq; q++) nivel[f] += E[q * B + f] / nq
+}
+const maior = Math.max.apply(null, nivel)
+for(let f = 0; f < B; f++){
+const m = nivel[f] + 0.1 * maior + 1e-4
+for(let q = 0; q < nq; q++) E[q * B + f] = Math.log(1 + E[q * B + f] / m)
+}
+
+const fluxo = new Float64Array(nq)
+for(let q = ATRAS; q < nq; q++){
 let s = 0
-for(let k = 1; k < kMax; k++){
-const y = Math.log(1 + 100 * Math.sqrt(re[k] * re[k] + im[k] * im[k]))
-atu[k] = y
-const d = y - ant[k]
+for(let f = 0; f < B; f++){
+const d = E[q * B + f] - E[(q - ATRAS) * B + f]
 if(d > 0) s += d
 }
-fluxo[q] = q ? s : 0
-const t = ant; ant = atu; atu = t
+fluxo[q] = s
+}
+for(let vez = 0; vez < 2; vez++){
+let a = fluxo[0] || 0
+for(let q = 1; q + 1 < nq; q++){
+const c = fluxo[q]
+fluxo[q] = 0.25 * a + 0.5 * c + 0.25 * fluxo[q + 1]
+a = c
+}
 }
 
-/* tira a média local (0,3 s) e fica só o que sobe acima dela */
+/* tira a média local (0,4 s) e fica só o que sobe acima dela */
 const o = new Float64Array(nq)
-const meio = 15
+const meio = 20
 const acum = new Float64Array(nq + 1)
 for(let i = 0; i < nq; i++) acum[i + 1] = acum[i] + fluxo[i]
 let soma2 = 0
@@ -13509,7 +13564,7 @@ soma2 += o[i] * o[i]
 const dp = Math.sqrt(soma2 / Math.max(1, nq))
 if(dp > 0) for(let i = 0; i < nq; i++) o[i] /= dp
 
-return { o: o, fps: fps, t0: N / 2 / taxa }
+return { o: o, fps: fps, t0: (N / 2) / taxa - (ATRAS - 1) / 2 / fps }
 
 }
 
@@ -13547,6 +13602,30 @@ let s = recBpmLer(r, L)
 if(2 * L < r.length - 1) s += 0.5 * recBpmLer(r, 2 * L)
 if(3 * L < r.length - 1) s += 0.25 * recBpmLer(r, 3 * L)
 return s
+}
+
+/*
+v23.4 — QUAL NÍVEL É O PULSO (metade, dobro, 2/3...). Até a v23.3, sem
+taps, ficava o mais perto de 120. Agora cada andamento candidato ganha
+uma nota por 19 pistas do próprio som: o quanto a curva se repete no
+tempo dele e em 1/4, 1/3, 1/2, 2/3, 3/2, 2, 3 e 4 vezes isso; a força
+dele e dos parentes na análise de Fourier da curva; e a distância de
+120. Os pesos foram aprendidos com 545 trechos de música de andamento conhecido
+(base GTZAN, 10 estilos, e samba, partido-alto e outros da base BRID),
+limpas e com som de celular.
+*/
+function recBpmPistas(r, forca, bpm, fps){
+const PESOS = [-0.915, -0.919, 0.519, -1.081, 3.443, 0.3, 2.282, 0.725, 2.291, 0.426, 2.668, -0.124, 1.889, 1.26, 1.198, -0.851, -0.749, -1.225, 0.26]
+const L = 60 * fps / bpm
+const oit = Math.log2(bpm / 120)
+const x = [0.25, 1 / 3, 0.5, 2 / 3, 1, 1.5, 2, 3, 4].map(k => recBpmLer(r, L * k))
+for(const k of [0.5, 1, 1.5, 2, 3, 4]) x.push(forca(bpm * k))
+x.push(oit, oit * oit, Math.abs(oit), oit * oit * oit)
+let som = 0, palpite = 0
+for(let i = 0; i < 15; i++) som += PESOS[i] * x[i]
+for(let i = 15; i < 19; i++) palpite += PESOS[i] * x[i]
+/* o segundo número (o "ou") liga menos pra distância de 120: na valsa rápida, o certo é o triplo do compasso */
+return { nota: som + palpite, som: som + 0.3 * palpite }
 }
 
 /*
@@ -13595,7 +13674,7 @@ function recBpmAnalisar(som, taxa, taps, bpmTaps){
 const BPM_MIN = 40, BPM_MAX = 240
 const JANELA_S = 8, PASSO_S = 1
 
-const res = { v: 2, nitidez: "nada", bpm: null, nosTaps: null, depois: null, alternativa: null, relacao: null, batidas: [], forca: 0 }
+const res = { v: 3, nitidez: "nada", bpm: null, nosTaps: null, depois: null, alternativa: null, relacao: null, batidas: [], forca: 0, confianca: 0 }
 const dur = som.length / taxa
 if(dur < 4) return res
 
@@ -13621,45 +13700,85 @@ const W = notas.length
 const geral = new Float64Array(G)
 for(let w = 0; w < W; w++) for(let g = 0; g < G; g++) geral[g] += notas[w][g] / W
 
-/* 3. metade ou dobro: o mais perto dos taps, entre os que a gravação aceita */
+/* 3. o nível: cada andamento que a gravação aceita ganha uma nota pelas pistas; com guia (os taps, ou a escuta anterior), pesa a distância até ele */
 const comTaps = !!(bpmTaps && bpmTaps >= 30 && bpmTaps <= 300)
-const guia = comTaps ? bpmTaps : 120        // sem taps (v23.1): um palpite em torno de 120
-const largura = comTaps ? 0.35 : 0.7        // em oitavas
 const picos = []
 for(let g = 1; g < G - 1; g++) if(geral[g] > geral[g - 1] && geral[g] >= geral[g + 1] && geral[g] > 0) picos.push(g)
 if(!picos.length) return res
-const melhor = Math.max.apply(null, picos.map(g => geral[g]))
-let esc = -1, escNota = -Infinity
-picos.forEach(g =>{
-if(geral[g] < 0.35 * melhor) return
-const oit = Math.log2(grade[g] / guia)
-const v = geral[g] * Math.exp(-oit * oit / (2 * largura * largura))
-if(v > escNota){ escNota = v; esc = g }
-})
-if(esc < 0) return res
+picos.sort((a, b) => geral[b] - geral[a])
 
-/* v23.1 — o outro nível que a gravação também aceita (metade, dobro, 2/3, 3/2): sem taps de guia, a página não tem como saber qual dos dois é o pulso que você sente */
+/* a repetição média da curva, até 4 tempos do andamento mais lento */
+const lag4 = Math.min(jan - 50, Math.ceil(4 * 60 * fps / BPM_MIN) + 2)
+const rep = new Float64Array(lag4 + 1)
+inicios.forEach(a =>{
+const r = recBpmAutocorr(o, a, Math.min(n, a + jan), lag4)
+for(let L = 0; L <= lag4; L++) rep[L] += r[L] / inicios.length
+})
+
+/* a força de um andamento na análise de Fourier da curva (até 60 s, que sobra) */
+const nF = Math.min(n, 60 * fps)
+const jaFeitas = {}
+const fourier = b =>{
+const k = Math.round(b * 2) / 2
+if(k in jaFeitas) return jaFeitas[k]
+const w = 2 * Math.PI * k / 60 / fps, cw = Math.cos(w), sw = Math.sin(w)
+let c = 0, s = 0, cr = 1, ci = 0
+for(let t = 0; t < nF; t++){
+c += o[t] * cr; s += o[t] * ci
+const z = cr * cw - ci * sw
+ci = cr * sw + ci * cw
+cr = z
+}
+return jaFeitas[k] = Math.sqrt(c * c + s * s) / nF
+}
+let teto = 1e-9
+for(let b = BPM_MIN; b <= 2 * BPM_MAX; b += 2) teto = Math.max(teto, fourier(b))
+
+const cands = []
+const por = b =>{
+if(b < BPM_MIN || b > BPM_MAX || cands.some(c => Math.abs(Math.log(c.bpm / b)) < 0.035)) return
+const p = recBpmPistas(rep, x => fourier(x) / teto, b, fps)
+cands.push({ bpm: b, nota: p.nota, som: p.som })
+}
+picos.forEach(g =>{ if(geral[g] >= 0.2 * geral[picos[0]]) por(grade[g]) })
+picos.slice(0, 3).forEach(g =>{ for(const k of [2, 0.5, 1.5, 2 / 3, 3, 1 / 3]) por(grade[g] * k) })
+if(!cands.length) return res
+cands.forEach(c =>{
+const d = comTaps ? Math.log2(c.bpm / bpmTaps) : 0
+c.final = comTaps ? 0.5 * c.nota - d * d / (2 * 0.2 * 0.2) : c.nota
+})
+cands.sort((a, b) => b.final - a.final)
+const eleito = cands[0].bpm
+
+/* o quanto dá pra confiar no nível, de 0 a 1 */
+{
+let soma = 0
+cands.forEach(c =>{ soma += Math.exp(c.nota - cands[0].nota) })
+res.confianca = 1 / soma
+}
+
+/* o outro nível que a gravação também aceita: o parente de nota mais alta */
 let alt = null
 {
-/* primeiro metade ou dobro (a dúvida mais comum, e a do cajón que alterna grave e tapa); 2/3 e 3/2 só se forem fortes */
-const rels = [[2, "dobro", 0.25], [0.5, "metade", 0.25], [1.5, "3/2", 0.5], [2 / 3, "2/3", 0.5]]
-for(const [k, nome, minimo] of rels){
-let melhorAlt = 0
-picos.forEach(g =>{
-if(g === esc) return
-const q = grade[g] / grade[esc]
-if(Math.abs(Math.log(q / k)) <= Math.log(1.04) && geral[g] >= minimo * geral[esc] && geral[g] > melhorAlt){ melhorAlt = geral[g]; alt = [k, nome] }
+const rels = [[2, "dobro"], [0.5, "metade"], [1.5, "3/2"], [2 / 3, "2/3"], [3, "triplo"], [1 / 3, "1/3"]]
+let melhorNota = -Infinity, notaAlt = -Infinity
+cands.slice(1).forEach(c =>{
+for(const [k, nome] of rels) if(Math.abs(Math.log(c.bpm / eleito / k)) <= Math.log(1.04) && c.som > melhorNota){ melhorNota = c.som; notaAlt = c.nota; alt = [k, nome] }
 })
-if(alt) break
-}
+if(alt && notaAlt < cands[0].nota - 5) alt = null
 }
 
 /* o pico fino, entre os pontos da grade */
-let bpm0 = grade[esc]
+let bpm0 = eleito
 {
-const y0 = geral[esc - 1], y1 = geral[esc], y2 = geral[esc + 1]
+let g = Math.max(1, Math.min(G - 2, Math.round(Math.log(eleito / BPM_MIN) / Math.log(1.01))))
+for(let vez = 0; vez < 3; vez++){
+if(g > 1 && geral[g - 1] > geral[g]) g--
+else if(g < G - 2 && geral[g + 1] > geral[g]) g++
+}
+const y0 = geral[g - 1], y1 = geral[g], y2 = geral[g + 1]
 const d = y0 - 2 * y1 + y2
-if(d < 0){ const p = 0.5 * (y0 - y2) / d; if(Math.abs(p) < 1) bpm0 = grade[esc] * Math.pow(1.01, p) }
+if(d < 0){ const p = 0.5 * (y0 - y2) / d; if(Math.abs(p) < 1) bpm0 = grade[g] * Math.pow(1.01, p) }
 }
 
 /* 4. o andamento de cada trecho, sem pular de nível: até ±15 % do geral, mudando no máximo 2 % por segundo */
@@ -13761,8 +13880,17 @@ return x / fps + cv.t0
 let emPico = 0
 quadros.forEach(t =>{ let m = 0; for(let u = Math.max(0, t - 2); u <= Math.min(n - 1, t + 2); u++) if(o[u] > m) m = o[u]; emPico += m })
 emPico = quadros.length ? emPico / quadros.length : 0
+
+/* v23.4 — quantas batidas caem num ataque de verdade: acorde que só troca de vez em quando deixa metade no vazio, e aí não é "firme" */
+let cheias = 0
+{
+const alturas = quadros.map(t =>{ let m = 0; for(let u = Math.max(0, t - 2); u <= Math.min(n - 1, t + 2); u++) if(o[u] > m) m = o[u]; return m })
+const forte = Math.sqrt(alturas.reduce((a, m) => a + m * m, 0) / Math.max(1, alturas.length))
+cheias = alturas.filter(m => m >= 0.35 * forte).length / Math.max(1, alturas.length)
+}
+res.cheias = cheias
 res.emPico = emPico
-res.nitidez = (forca >= 0.30 && emPico >= 2.2) ? "firme" : (forca >= 0.15 && emPico >= 1.6 ? "incerto" : "nada")
+res.nitidez = (forca >= 0.30 && emPico >= 2.2 && cheias >= 0.7) ? "firme" : (forca >= 0.17 && emPico >= 1.6 ? "incerto" : "nada")
 
 if(res.nitidez === "nada" || bat.length < 5) { res.nitidez = "nada"; return res }
 
@@ -13811,8 +13939,8 @@ meio entra se já tinha 5 s ou mais. Também param: o botão "Parar e
 salvar", desligar o modo, ligar o RecShow, e 30 min de sessão. Com o
 contínuo desligado, cada toque é uma escuta só, como na v23.1.
 
-O NÍVEL NÃO PULA. Na primeira escuta, sem taps, fica o mais perto de
-120, e o painel mostra o outro que a música aceita (metade, dobro):
+O NÍVEL NÃO PULA. Na primeira escuta, sem taps, fica o que as pistas do
+som apontam (v23.4; antes, o mais perto de 120), e o painel mostra o outro que a música aceita (metade, dobro):
 "Trocar" passa pro outro, e no contínuo troca a sessão inteira. Da
 segunda escuta em diante, o número da anterior é o guia: a sessão não
 fica pulando entre 60 e 120.
@@ -13900,7 +14028,7 @@ catch(err){ return { erro: String((err && err.message) || err) } }
 function bpmCriarWorker(){
 if(bpmWorker || bpmSemWorker) return bpmWorker
 try{
-const fontes = [recBpmFft, recBpmCurva, recBpmAutocorr, recBpmLer, recBpmNota, recBpmReta, recBpmAnalisar]
+const fontes = [recBpmFft, recBpmCurva, recBpmAutocorr, recBpmLer, recBpmNota, recBpmPistas, recBpmReta, recBpmAnalisar]
 .map(f => f.toString()).join("\n\n")
 const codigo = fontes + `
 self.onmessage = e =>{
@@ -14198,8 +14326,8 @@ if(ouvHoldTimer !== null){ clearTimeout(ouvHoldTimer); ouvHoldTimer = null }
 
 /* ---------- a tela ---------- */
 
-const OUV_NOMES = { dobro:"o dobro", metade:"a metade", "3/2":"3/2", "2/3":"2/3" }
-const OUV_TROCA = { dobro:"metade", metade:"dobro", "3/2":"2/3", "2/3":"3/2" }
+const OUV_NOMES = { dobro:"o dobro", metade:"a metade", "3/2":"3/2", "2/3":"2/3", triplo:"o triplo", "1/3":"um terço" }
+const OUV_TROCA = { dobro:"metade", metade:"dobro", "3/2":"2/3", "2/3":"3/2", triplo:"1/3", "1/3":"triplo" }
 
 /* o número mostrado e o outro, conforme o botão de trocar */
 function ouvNumeros(r){
