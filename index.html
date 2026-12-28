@@ -10,7 +10,7 @@ por escrito do autor. Veja o arquivo LICENSE.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v23.2</title>
+<title>Tap Tempo Trainer v23.3</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -1755,6 +1755,20 @@ font-size:14px;
 color:#ddd;
 }
 
+/*
+v23.3 — a explicação miúda embaixo do título, em toda linha de opção.
+Antes cada uma precisava da sua regra (#estudoDica, #btDica...), e as que
+não tinham (RecShow, Ouvir BPM, PIN, Ajuste fino da fase) grudavam no
+título: "Gravar enquanto tapeiao primeiro tap...". As regras próprias
+continuam valendo por cima desta.
+*/
+.linhaOpcao > span:first-child > small{
+display:block;
+font-size:11px;
+color:var(--dim);
+margin-top:2px;
+}
+
 #telaDica,
 #wakeDica,
 #btDica,
@@ -3002,6 +3016,19 @@ cursor:pointer;
 #bpmRow.ouvirDuo #bpmRound{ color:#c7a45e; text-align:right; }
 #bpmRow.ouvirUm #bpmReal{ color:#ffffff; }
 
+/*
+v23.3 — com dois números no visor (o arredondado, ou os dois do Ouvir
+BPM), a etiqueta ia pro canto de baixo à direita e ficava por cima do
+número da direita. Agora ela fica no meio, no vão entre os dois.
+*/
+#bpmRow.dividido + #roundedDisplay,
+#bpmRow.ouvirDuo + #roundedDisplay{
+right:auto;
+left:50%;
+transform:translateX(-50%);
+white-space:nowrap;
+}
+
 @media (max-height:700px){
 #bpmRow.ouvirDuo #bpmReal,
 #bpmRow.ouvirDuo #bpmRound{ font-size:35px; }
@@ -3868,7 +3895,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 23.2<br>
+Tap Tempo Trainer • Versão 23.3<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -14322,7 +14349,7 @@ bpmRoundEl.innerText = ""
 bpmRealEl.title = ""
 bpmRoundEl.title = ""
 }
-roundedDisplay.innerText = (v.outro && !ouvEscolhido) ? "ouvido · toque no certo" : "ouvido"
+roundedDisplay.innerText = "ouvido"   // v23.3: "ouvido · toque no certo" era comprido e cobria o número da direita
 }
 
 /* tocar num dos dois números: ele fica branco, vai pro metrônomo, e o nível fica esse */
