@@ -21,7 +21,7 @@ AO PUBLICAR UMA VERSÃO NOVA
   antigo e guarda tudo de novo. Mesmo sem trocar, a página nova
   chega pela rede — mas os ícones só se atualizam com a troca.
 */
-const VERSAO = "23.1"
+const VERSAO = "23.2"
 const CACHE = "tap-tempo-" + VERSAO
 
 const ARQUIVOS = [
