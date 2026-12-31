@@ -7,7 +7,7 @@ redistribuir ou republicar, no todo ou em parte, sem autorização
 por escrito do autor. Veja o arquivo LICENSE.
 -->
 <!--
-VERSÃO 24.0 — 28/12/2026 19:56 (Brasília)
+VERSÃO 24.1 — 30/12/2026 23:49 (Brasília)
 
 Metrônomo, tap tempo e treino de andamento, num arquivo só (mais o
 manifest, o sw.js e os ícones, pra instalar como app).
@@ -28,7 +28,7 @@ CHANGELOG_TAP_TEMPO_TRAINER_ATUAL.md.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v24.0</title>
+<title>Tap Tempo Trainer v24.1</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -1646,7 +1646,7 @@ lado certo encolhe e revela um pedaço a mais do degradê —
 por isso o centro nunca mostra cor: ali o véu ainda cobre
 tudo, largura zero revelada.
 */
-#sBar{
+#sBar, .sBar{
 position:relative;
 width:100%;
 height:24px;
@@ -1664,7 +1664,7 @@ depois de revelado — é a mesma lógica de "dentro da margem
 fica mais escuro" de sempre, só que agora atua por cima do
 degradê em vez de escolher uma cor diferente.
 */
-#sZone{
+#sZone, .sZone{
 position:absolute;
 top:0;
 bottom:0;
@@ -1681,8 +1681,8 @@ escondendo o degradê. Encolhem a partir da borda externa
 conforme o trecho se afasta do centro — só o lado com dado
 encolhe; o outro fica sempre coberto.
 */
-#sDimLeft,
-#sDimRight{
+#sDimLeft, .sDimLeft,
+#sDimRight, .sDimRight{
 position:absolute;
 top:0;
 bottom:0;
@@ -1691,17 +1691,17 @@ z-index:2;
 transition:left .18s ease, right .18s ease;
 }
 
-#sDimLeft{
+#sDimLeft, .sDimLeft{
 left:0;
 right:50%;
 }
 
-#sDimRight{
+#sDimRight, .sDimRight{
 left:50%;
 right:0;
 }
 
-#sCenter{
+#sCenter, .sCenter{
 position:absolute;
 top:0;
 bottom:0;
@@ -1715,7 +1715,7 @@ z-index:3;
 
 
 
-#sScale{
+#sScale, .sScale{
 display:flex;
 justify-content:space-between;
 font-size:10px;
@@ -3033,6 +3033,9 @@ margin-top:4px;
 }
 
 /* v23.2 — o contínuo: o número da última escuta fica no TAP, e o anel mostra a escuta em andamento */
+#ouvComparar{ margin:8px 0 4px; }
+#ouvComparar[hidden]{ display:none; }
+
 #ouvJanelas{
 font-size:12px;
 color:var(--dim);
@@ -3584,7 +3587,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div id="ouvCampos">
 
 <div class="row linhaOpcao">
-<span>Contínuo<small>repete as escutas até você segurar o TAP (hold) ou dar RESET; cada sessão vai pro histórico</small></span>
+<span>Contínuo<small>cada escuta é um trecho, comparado com o anterior; segurar o TAP pausa, e o RESET fecha a sessão e salva</small></span>
 <label class="switch">
 <input type="checkbox" id="ouvContinuo" checked>
 <span class="slider"></span>
@@ -3607,6 +3610,15 @@ num painel dentro da página, e não mais por cima da tela inteira.
 <div class="row linhaOpcao">
 <span id="ouvStatus" role="status"></span>
 <button id="ouvParar">Parar e salvar</button>
+</div>
+
+<!-- v24.1 — a mesma barra da aba Análise, enquanto a sessão de escuta está aberta -->
+<div id="ouvComparar" hidden>
+<div class="eyebrow">Trecho atual vs. anterior</div>
+<div class="sBar"><div class="sZone"></div><div class="sDimLeft"></div><div class="sDimRight"></div><div class="sCenter"></div></div>
+<div class="sScale"><span>mais lento</span><span>0</span><span>mais rápido</span></div>
+<div class="info" id="ouvCompararValor"></div>
+<div class="info serie" id="ouvTrechosLista"></div>
 </div>
 
 <div id="ouvResultado" hidden>
@@ -3950,7 +3962,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 24.0<br>
+Tap Tempo Trainer • Versão 24.1<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -5989,6 +6001,7 @@ const S_TEMPOS_SILENCIO = TEMPOS_SILENCIO
 const S_MIN_INTERVALOS = 4        // = 5 taps
 
 let trechos = []                  // [{bpm, n, sigma}]
+const trechosDosTaps = () => trechos   // v24.1
 let trechoFechado = false
 
 /* diferença entre o trecho em andamento e o anterior */
@@ -6043,7 +6056,8 @@ partir de uma lista de trechos {bpm, sigma, n}. Reaproveitada
 tanto na barra ao vivo quanto no histórico de sessões, para
 as duas falarem a mesma língua.
 */
-function formatarTrechos(lista){
+/* v24.1 — ultimos: só os N finais, com a numeração e a comparação certas */
+function formatarTrechos(lista, ultimos){
 
 return lista.map((t,i)=>{
 
@@ -6057,7 +6071,7 @@ const c = classificarTrecho(dif, banda)
 return (i+1) + ") <span style='color:" + c.cor + "'>" + t.bpm.toFixed(1)
 + " (" + (dif>0?"+":"") + dif.toFixed(1) + ")</span>"
 
-}).join("   ")
+}).slice(ultimos ? -ultimos : 0).join("   ")
 
 }
 
@@ -6090,12 +6104,27 @@ Há dois momentos, e antes só o primeiro funcionava:
    leitura só existia enquanto se estava pisando e sumia
    assim que parava.
 */
+/*
+v24.1 — OS TRECHOS DO OUVIR BPM. No contínuo, cada escuta com batida
+clara é um trecho já fechado. Enquanto a sessão de escuta está aberta, a
+barra e a lista mostram os dela; sem ela, os dos taps, como sempre.
+*/
+function ouvTrechos(){
+const s = ouvSessao
+if(!s || !s.continuo) return []
+return s.janelas.filter(j => j.bpm && j.nitidez !== "nada")
+.map(j => ({ bpm: j.bpm, n: Math.max(1, j.batidas || 1), sigma: j.sigma || 0 }))
+}
+
 function computeTrecho(){
+
+const ouvidos = ouvTrechos()
+const trechos = ouvidos.length ? ouvidos : trechosDosTaps()
 
 if(trechos.length === 0) return null
 
 /* trecho já fechado: mantém a comparação dele com o anterior */
-if(trechoFechado){
+if(trechoFechado || ouvidos.length){
 
 if(trechos.length < 2) return null
 
@@ -6201,12 +6230,18 @@ de cor do resto do app.
 */
 function atualizarListaTrechos(){
 
+const ouvidos = ouvTrechos()   // v24.1
+if(ouvidos.length){
+trechosDisplay.innerHTML = "Trechos ouvidos: " + formatarTrechos(ouvidos, 5)
+return
+}
+
 if(trechos.length === 0){
 trechosDisplay.innerText = "Trechos: —"
 return
 }
 
-trechosDisplay.innerHTML = "Trechos: " + formatarTrechos(trechos.slice(-5))
+trechosDisplay.innerHTML = "Trechos: " + formatarTrechos(trechos, 5)
 
 }
 
@@ -6220,8 +6255,33 @@ Só muda quando há tap novo ou fechamento de trecho, então
 não precisa de animação contínua.
 */
 function updateSegBar(){
+desenharSegBar()
+ouvEspelharBarra()   // v24.1
+}
+
+/* v24.1 — copia a barra pro painel do Ouvir BPM, com a sessão de escuta aberta */
+function ouvEspelharBarra(){
+const caixa = document.getElementById("ouvComparar")
+const ouvidos = ouvTrechos()
+caixa.hidden = !ouvidos.length
+if(!ouvidos.length) return
+;[["sDimLeft", sDimLeft], ["sDimRight", sDimRight], ["sZone", sZone]].forEach(([nome, de])=>{
+caixa.querySelector("." + nome).style.cssText = de.style.cssText
+})
+document.getElementById("ouvCompararValor").innerHTML = sValue.innerHTML
+document.getElementById("ouvTrechosLista").innerHTML = trechosDisplay.innerHTML
+}
+
+/* v24.1 — uma escuta entrou, mudou de nível ou a sessão fechou */
+function ouvAtualizarTrechos(){
+atualizarListaTrechos()
+updateSegBar()
+}
+
+function desenharSegBar(){
 
 const t = computeTrecho()
+const ouvidos = ouvTrechos()
 
 if(t === null){
 
@@ -6232,7 +6292,9 @@ sDimRight.style.left  = "50%"
 sDimRight.style.right = "0"
 sZone.style.width = "0"
 
-sValue.innerText = (trechos.length === 0)
+sValue.innerText = ouvidos.length
+? "Primeiro trecho: " + ouvidos[0].bpm.toFixed(1) + " · o próximo compara com ele"
+: (trechos.length === 0)
 ? "Sem referência ainda"
 : "Toque para comparar com " + trechos[trechos.length-1].bpm.toFixed(1)
 
@@ -7085,7 +7147,14 @@ function reset(){
 
 recNoReset()   // v22.0
 /* v24.0 — o RESET (na tela, nas setas ou no pé, segurando o pedal) também para e salva a escuta contínua */
-if(ouvSessao && ouvSessao.continuo) ouvParar("RESET")
+/* v24.1 — é ele que fecha a sessão. Os taps dados só pra guiar a escuta não viram uma segunda sessão */
+const soGuiaram = !!(ouvSessao && ouvSessao.continuo && ouvSessao.semTaps)
+if(ouvSessao && ouvSessao.continuo){ ouvSessao.zerou = true; ouvParar("RESET") }
+if(soGuiaram){
+intervals = []
+trechos = []
+trechoAnterior = null
+}
 
 /*
 v20.0 — resetar pelo pé é PISAR e segurar, e essa pisada, vinda depois de
@@ -9566,7 +9635,7 @@ if(mudosRodando()) return   // v20.0
 holdGestoDoZero = !!zerada && !ouvLigado()   // v24.0 — com o Ouvir BPM ligado, segurar o TAP é dele: o gesto de 1 s não troca o modo hold
 /* o hold de 0,3 s: com o modo hold, liga a página; sem ele, só larga o pedal (v16.4) */
 /* v24.0 — se este hold é o que para o Ouvir BPM, ele só para: não liga o metrônomo nem larga o pedal */
-if(ouvHoldTimer === null && (modoHold || btTapTempoAtivo())) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
+if(ouvHoldTimer === null && !(ouvSessao && ouvSessao.continuo) && (modoHold || btTapTempoAtivo())) holdTelaTimer = setTimeout(holdTelaDisparar, HOLD_TELA_MS)
 /* v17.1 — o gesto de 1 s, só com a página zerada */
 if(holdGestoDoZero) holdModoTimer = setTimeout(holdModoAlternar, HOLD_MODO_MS)
 }
@@ -13716,7 +13785,8 @@ sel.blur()
 if(!recCfg.ligado && !ouvLigado()) return
 /* troca o microfone; a gravação e a escuta em andamento fecham aqui */
 if(recTake) recFinalizar(performance.now())
-if(ouvSessao) ouvParar("trocou o microfone")
+if(ouvSessao && ouvSessao.continuo) ouvPausar("trocou o microfone")   // v24.1
+else if(ouvSessao) ouvParar("trocou o microfone")
 recFecharMic()
 recAbrirMic()
 }
@@ -14280,6 +14350,11 @@ microfone continua aberto. Cada escuta pega os 2 s de antes e ouve
 mais o tempo escolhido (10 s de fábrica, de 4 a 30). O cálculo (BPM
 DA GRAVAÇÃO, logo acima) roda num Worker.
 
+v24.1 — CADA ESCUTA É UM TRECHO, e a sessão é como a dos taps: o hold só
+pausa (um toque continua), e quem fecha e salva é o RESET, o botão "Parar
+e salvar" ou desligar o modo. O que segue abaixo sobre o hold parar e
+salvar valia até a v24.0.
+
 v23.2 — CONTÍNUO (de fábrica). O toque começa uma sessão: uma escuta
 atrás da outra, sem buraco (cada uma também leva os 2 s finais da
 anterior), até você dar o hold: segurar o TAP por 0,3 s, na tela ou
@@ -14450,14 +14525,28 @@ recRetomar()
 
 /* ouvindo: o tap só conta como tap (e como guia do cálculo) */
 if(ouvEscuta){ ouvEscuta.taps.push(agora); return }
+/* v24.1 — pausada: o toque continua a mesma sessão, num trecho novo */
+if(ouvSessao && ouvSessao.pausada && recEstado === "armado" && recCtx){
+ouvSessao.pausada = false
+ouvSessao.motivo = ""
+ouvSessao.comecou = agora
+ouvSessao.num++
+ouvAvisoTxt = ""
+ouvComecarEscuta(agora, ouvSessao.num)
+ouvEscuta.taps.push(agora)
+ouvEscuta.abriu = true
+ouvDesenhar()
+return
+}
 if(ouvSessao || ouvCalculando) return
 
 if(recEstado !== "armado" || !recCtx){ ouvDesenhar(); return }
 
 ouvEscolhido = false
-ouvSessao = { data: Date.now(), ini: agora, janelas: [], pendentes: 0, parando: false, guia: null, num: 0, continuo: ouvCfg.continuo }
+ouvSessao = { data: Date.now(), ini: agora, comecou: agora, pausada: false, semTaps: trechos.length === 0 && intervals.length === 0, janelas: [], pendentes: 0, parando: false, guia: null, num: 0, continuo: ouvCfg.continuo }
 ouvComecarEscuta(agora, 1)
 ouvEscuta.taps.push(agora)
+ouvEscuta.abriu = true
 ouvSessao.num = 1
 ouvResultado = null
 ouvAvisoTxt = ""
@@ -14478,7 +14567,7 @@ if(!ouvEscuta){ if(ouvSessao) ouvDesenhar(); return }
 const coberto = ouvEscuta.n ? ouvEscuta.perf0 + ouvEscuta.n / recTaxa * 1000 : -Infinity
 if(coberto >= ouvEscuta.ate || performance.now() - ouvEscuta.ate > REC_ESPERA_MS || !recCtx) ouvFecharEscuta(false)
 else{
-if(ouvSessao && ouvSessao.continuo && performance.now() - ouvSessao.ini > OUV_SESSAO_MAX_MS){ ouvParar("o limite de 30 min"); return }
+if(ouvSessao && ouvSessao.continuo && performance.now() - ouvSessao.comecou > OUV_SESSAO_MAX_MS){ ouvPausar("30 min sem parar"); return }
 ouvDesenhar()
 }
 }
@@ -14495,16 +14584,16 @@ const fim = cortada ? Math.min(e.ate, e.perf0 + e.n / recTaxa * 1000) : e.ate
 const total = Math.max(0, Math.min(e.n, Math.round((fim - e.perf0) / 1000 * recTaxa)))
 
 /* a próxima escuta, sem buraco */
-if(!cortada && s.continuo && !s.parando && recCtx){
+if(!cortada && s.continuo && !s.parando && !s.pausada && recCtx){
 s.num++
 ouvComecarEscuta(e.ate, s.num)
 }
 /* o microfone caiu no meio da sessão: ela para com o que tinha */
-if(!recCtx && s.continuo && !s.parando){ s.parando = true; s.motivo = "o microfone parou" }
+if(!recCtx && s.continuo && !s.parando){ s.pausada = true; s.motivo = "o microfone parou" }   // v24.1: pausa, e o RESET salva
 
 const minimo = cortada ? (OUV_PARCIAL_MIN_S + 2) : 3   // segundos (cortada: os 2 s de antes não contam)
 if(total < recTaxa * minimo){
-if(!cortada && !s.janelas.length && !s.pendentes && !ouvEscuta){
+if(!cortada && !s.pausada && !s.janelas.length && !s.pendentes && !ouvEscuta){
 ouvResultado = { erro: "O som não chegou (o microfone estava parado?). Toque de novo." }
 ouvSessao = null
 }
@@ -14546,12 +14635,13 @@ s.pendentes--
 if(!s.continuo) ouvCalculando = false
 r = ouvNoNivelTrocado(r, (s.troca || 1) / trocaAntes, s.guia)
 if(r && !r.erro){
-const j = { t: meio, bpm: r.bpm, alternativa: r.alternativa, relacao: r.relacao, nitidez: r.nitidez, taps: bpmTaps, batidas: (r.batidas || []).length, num: e.num }
+const j = { t: meio, bpm: r.bpm, alternativa: r.alternativa, relacao: r.relacao, nitidez: r.nitidez, taps: bpmTaps, batidas: (r.batidas || []).length, sigma: ouvSigma(r), num: e.num }
 s.janelas.push(j)
 s.janelas.sort((a, b) => a.num - b.num)
 if(r.bpm && r.nitidez !== "nada") s.guia = r.bpm
 ouvResultado = Object.assign({}, r, { taps: bpmTaps, mostrandoAlt: false })
-ouvVisor()
+if(!s.zerou) ouvVisor()
+ouvAtualizarTrechos()   // v24.1
 }else if(!s.continuo){
 ouvResultado = { erro: "Não consegui calcular. Toque de novo." }
 }
@@ -14577,7 +14667,35 @@ const volta = [[2, "dobro"], [0.5, "metade"], [1.5, "3/2"], [2 / 3, "2/3"], [3, 
 return Object.assign({}, r, { bpm: r.bpm * k, alternativa: r.bpm, relacao: volta ? volta[1] : r.relacao })
 }
 
-/* para a sessão: o hold, o botão, desligar o modo, ligar o RecShow */
+/*
+v24.1 — a oscilação do BPM dentro da escuta (o "±" do trecho): o desvio
+entre as batidas achadas, sem os intervalos em que uma foi pulada. É o que
+diz à barra se a diferença entre dois trechos passa da margem.
+*/
+function ouvSigma(r){
+const b = r.batidas || [], v = []
+for(let i = 1; i < b.length; i++){
+const x = 60 / (b[i] - b[i - 1])
+if(isFinite(x) && Math.abs(x / r.bpm - 1) < 0.15) v.push(x)
+}
+return v.length >= 3 ? stdDev(v) : 0
+}
+
+/*
+v24.1 — PAUSAR (o hold). Como parar de bater entre dois trechos: o que
+estava sendo ouvido fecha, e a sessão continua aberta. Um toque no TAP
+continua; o RESET fecha e salva.
+*/
+function ouvPausar(motivo){
+const s = ouvSessao
+if(!s || s.parando || s.pausada) return
+s.pausada = true
+s.motivo = motivo || ""
+if(ouvEscuta) ouvFecharEscuta(true)
+ouvDesenhar()
+}
+
+/* fecha e salva a sessão: o RESET, o botão, desligar o modo, ligar o RecShow */
 function ouvParar(motivo){
 const s = ouvSessao
 if(!s || s.parando) return
@@ -14594,6 +14712,7 @@ function ouvTalvezSalvar(){
 const s = ouvSessao
 if(!s || !s.parando || s.pendentes > 0 || ouvEscuta) return
 ouvSessao = null
+ouvAtualizarTrechos()   // v24.1 — a barra volta a ser dos taps
 
 const boas = s.janelas.filter(j => j.bpm && j.nitidez !== "nada")
 if(!boas.length){
@@ -14635,7 +14754,7 @@ std: bpms.length > 1 ? stdDev(ints) : 0,
 stdBpm: bpms.length > 1 ? stdDev(bpms) : 0,
 drift: drift,
 driftSe: driftSe,
-trechos: boas.map(j => ({ bpm: j.bpm, n: Math.max(1, j.batidas || 1), sigma: 0 })),
+trechos: boas.map(j => ({ bpm: j.bpm, n: Math.max(1, j.batidas || 1), sigma: j.sigma || 0 })),   // v24.1: com a oscilação
 nome: nome,
 nota: null,
 fugas: [],
@@ -14664,8 +14783,8 @@ taps: null,
 mostrandoAlt: false,
 sessao: { escutas: boas.length, drift: drift, driftSe: driftSe, bpms: bpms, salva: sessaoSalva }
 }
-ouvVisor()
-ouvAvisoTxt = "Sessão salva: " + boas.length + (boas.length === 1 ? " escuta" : " escutas") + ", " + recNumOuv(media) + " BPM" + (s.motivo ? " (parou: " + s.motivo + ")" : "") + "."
+if(!s.zerou) ouvVisor()   // v24.1 — depois do RESET o visor fica zerado, como com os taps
+ouvAvisoTxt = "Sessão salva: " + boas.length + (boas.length === 1 ? " trecho" : " trechos") + ", " + recNumOuv(media) + " BPM" + (s.motivo && s.motivo !== "RESET" ? " (parou: " + s.motivo + ")" : "") + "."
 
 }
 
@@ -14676,13 +14795,13 @@ function ouvHoldArmar(){
 ouvHoldCancelar()
 if(!ouvLigado() || !ouvSessao || !ouvSessao.continuo || ouvSessao.parando) return
 /* o aperto que começou a sessão não é o hold que para */
-if(performance.now() - ouvSessao.ini < 60) return
+if(ouvSessao.pausada || performance.now() - ouvSessao.comecou < 60) return
 ouvHoldTimer = setTimeout(()=>{
 ouvHoldTimer = null
 /* o mesmo aperto não troca o modo hold (o gesto de 1 s com a página zerada) */
 if(holdModoTimer !== null){ clearTimeout(holdModoTimer); holdModoTimer = null }
 if(navigator.vibrate) navigator.vibrate([30, 40, 30])
-ouvParar("hold")
+ouvPausar("hold")   // v24.1 — o hold pausa; quem fecha a sessão é o RESET
 }, OUV_HOLD_MS)
 }
 
@@ -14727,11 +14846,11 @@ if(ouvEscuta){
 const falta = Math.max(0, ouvEscuta.ate - performance.now()) / 1000
 anel = true
 resta = falta / ouvCfg.tempo
-const n = ouvEscuta.taps.length - (ouvEscuta.num === 1 ? 1 : 0)
+const n = ouvEscuta.taps.length - (ouvEscuta.abriu ? 1 : 0)
 if(continuo){
 if(ultimoBom){ texto = String(Math.round(ouvNumeros(r && r.bpm ? r : ultimoBom).bpm)); numero = true }
 else texto = "···"
-status = "Contínuo · escuta " + ouvEscuta.num + " · faltam " + Math.ceil(falta) + " s · segure o TAP (hold) pra parar"
+status = "Contínuo · trecho " + ouvEscuta.num + " · faltam " + Math.ceil(falta) + " s · segure o TAP pra pausar, RESET salva"
 }else{
 texto = String(Math.ceil(falta))
 status = "Ouvindo… faltam " + Math.ceil(falta) + " s"
@@ -14748,11 +14867,15 @@ status = "Abrindo o microfone…"
 texto = "MIC"
 status = recErroTxt
 classe = "erro"
+}else if(s && s.pausada){
+/* v24.1 */
+if(ultimoBom){ texto = String(Math.round(ultimoBom.bpm)); numero = true }
+status = "Pausado" + (s.motivo && s.motivo !== "hold" ? " (" + s.motivo + ")" : "") + " · um toque no TAP continua, o RESET fecha e salva"
 }else{
 if(r && !r.erro && r.nitidez !== "nada" && r.bpm){ texto = String(Math.round(ouvNumeros(r).bpm)); numero = true }
 status = (recCtx && recCtx.state === "suspended")
 ? "Toque na tela uma vez pra liberar o microfone (o tap do pedal sozinho não libera)."
-: (ouvCfg.continuo ? "Pronto: um toque no TAP começa; o hold para e salva." : "Pronto: um toque no TAP ouve a música.")
+: (ouvCfg.continuo ? "Pronto: um toque no TAP começa; segurar pausa; o RESET fecha e salva." : "Pronto: um toque no TAP ouve a música.")
 if(r && r.erro) status = r.erro + " " + status
 if(ouvAvisoTxt) status = ouvAvisoTxt + " " + status
 }
@@ -14775,7 +14898,7 @@ ouvResEl.hidden = !mostrar
 /* as escutas da sessão em andamento (ou da última) */
 const lista = s ? s.janelas.map(j => (j.bpm && j.nitidez !== "nada") ? j.bpm : null) : (r && r.sessao ? r.sessao.bpms : [])
 let jt = ""
-if(continuo || lista.length > 1){
+if(!continuo && lista.length > 1){   // v24.1: com a sessão aberta, a lista de trechos já mostra
 jt = lista.length
 ? "Escutas: " + lista.slice(-8).map(b => b ? recNumOuv(b) : "—").join(" · ") + (lista.length > 8 ? " (as últimas 8 de " + lista.length + ")" : "")
 : "Escutas: a primeira ainda não acabou"
@@ -14955,6 +15078,7 @@ s.janelas.forEach(j =>{
 if(!j.bpm) return
 const antes = j.bpm
 j.bpm = j.bpm * k
+j.sigma = (j.sigma || 0) * k   // v24.1
 j.alternativa = antes
 j.relacao = OUV_TROCA[j.relacao] || j.relacao
 })
@@ -14969,7 +15093,7 @@ v.stdBpm *= k
 v.std /= k
 if(typeof v.drift === "number") v.drift *= k
 if(typeof v.driftSe === "number") v.driftSe *= k
-v.trechos.forEach(t =>{ t.bpm *= k })
+v.trechos.forEach(t =>{ t.bpm *= k; t.sigma *= k })
 saveSessions()
 updateSessionHistory()
 if(r.sessao){
@@ -14982,6 +15106,7 @@ ouvResultado = Object.assign({}, r, { bpm: r.alternativa, alternativa: r.bpm, re
 r.mostrandoAlt = !r.mostrandoAlt
 }
 ouvTrocarBt.blur()
+ouvAtualizarTrechos()   // v24.1
 if(bpmRow.classList.contains("ouvirDuo") || bpmRow.classList.contains("ouvirUm")) ouvVisor()
 ouvDesenhar()
 }
@@ -15271,7 +15396,7 @@ window.scrollTo(0, 0)
 /* recarregar desconecta o pedal e perde a sessão que não passou pelo RESET: com algo em jogo, pergunta antes */
 atualizarPaginaBt.onclick = ()=>{
 const perde = []
-if(intervals.length > 0 || trechos.length > 0) perde.push("A sessão em andamento não foi salva. Para guardar, cancele e aperte RESET antes.")
+if(intervals.length > 0 || trechos.length > 0 || ouvTrechos().length > 0) perde.push("A sessão em andamento não foi salva. Para guardar, cancele e aperte RESET antes.")
 if(btConectado()) perde.push("O Bluetooth desconecta. Depois é só tocar em Conectar.")
 if(perde.length && !confirm("Atualizar a página?\n\n" + perde.join("\n\n"))) return
 location.reload()
