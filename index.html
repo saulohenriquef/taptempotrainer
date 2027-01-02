@@ -7,7 +7,7 @@ redistribuir ou republicar, no todo ou em parte, sem autorização
 por escrito do autor. Veja o arquivo LICENSE.
 -->
 <!--
-VERSÃO 24.2 — 02/01/2027 10:53 (Brasília)
+VERSÃO 24.3 — 02/01/2027 11:10 (Brasília)
 
 Metrônomo, tap tempo e treino de andamento, num arquivo só (mais o
 manifest, o sw.js e os ícones, pra instalar como app).
@@ -28,7 +28,7 @@ CHANGELOG_TAP_TEMPO_TRAINER_ATUAL.md.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v24.2</title>
+<title>Tap Tempo Trainer v24.3</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -2978,6 +2978,11 @@ background:conic-gradient(#5a8cc8 calc(var(--resta) * 360deg), transparent 0);
 
 #tap.ouvirEscutando #recMarca::before{ opacity:.85; }
 
+/* v24.3 — gravando o áudio: o anel fica no vermelho do RecShow */
+#tap.ouvirGravando #recMarca::before{
+background:conic-gradient(#c8352e calc(var(--resta) * 360deg), transparent 0);
+}
+
 #tap.ouvirErro #recTexto{ color:#a05050; }
 
 /* no AUTO: pequeno, embaixo da buzina */
@@ -3595,6 +3600,14 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div class="row linhaOpcao">
+<span>Gravar o áudio<small>o som da sessão vai pra lista do RecShow, com o BPM de cada trecho marcado (2,9 MB por minuto)</small></span>
+<label class="switch">
+<input type="checkbox" id="ouvGravar">
+<span class="slider"></span>
+</label>
+</div>
+
+<div class="row linhaOpcao">
 <span>Ouvir por<small>cada escuta; os 2 s de antes também contam</small></span>
 <span class="campoMs">
 <input type="number" id="ouvTempo" min="4" max="30" step="1" value="10">
@@ -3962,7 +3975,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 24.2<br>
+Tap Tempo Trainer • Versão 24.3<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -13259,20 +13272,7 @@ som.set(k === p.length ? p : p.subarray(0, k), pos)
 pos += k
 }
 
-/* volume pelo pico, até 8 vezes */
-let pico = 0
-for(let i = 0; i < total; i++){ const a = Math.abs(som[i]); if(a > pico) pico = a }
-const ganho = pico > 0 ? Math.min(8, 29000 / pico) : 1
-if(ganho > 1.05) for(let i = 0; i < total; i++) som[i] = Math.round(som[i] * ganho)
-
-/* o desenho da onda, em 600 colunas de 0 a 255 */
-const picos = new Array(REC_PICOS).fill(0)
-for(let c = 0; c < REC_PICOS; c++){
-const a = Math.floor(c * total / REC_PICOS), b = Math.max(a + 1, Math.floor((c + 1) * total / REC_PICOS))
-let m = 0
-for(let i = a; i < b && i < total; i++){ const v = Math.abs(som[i]); if(v > m) m = v }
-picos[c] = Math.round(m / 32768 * 255)
-}
+const picos = recAcertarSom(som)
 
 const taps = t.taps.map(p => Math.round(p - t.perf0))
 const ivs = []
@@ -13303,6 +13303,30 @@ recGuardar(item)
 recAvisoTxt = "Gravação salva: " + recMinSeg(item.dur) + (item.bpm ? ", " + item.bpm.toFixed(1).replace(".", ",") + " BPM" : "") + "."
 recDesenharLista()
 recDesenhar()
+
+}
+
+/* ajusta o volume do som e devolve o desenho da onda (v24.3: separada, o Ouvir BPM também usa) */
+function recAcertarSom(som){
+
+const total = som.length
+
+/* volume pelo pico, até 8 vezes */
+let pico = 0
+for(let i = 0; i < total; i++){ const a = Math.abs(som[i]); if(a > pico) pico = a }
+const ganho = pico > 0 ? Math.min(8, 29000 / pico) : 1
+if(ganho > 1.05) for(let i = 0; i < total; i++) som[i] = Math.round(som[i] * ganho)
+
+/* o desenho da onda, em 600 colunas de 0 a 255 */
+const picos = new Array(REC_PICOS).fill(0)
+for(let c = 0; c < REC_PICOS; c++){
+const a = Math.floor(c * total / REC_PICOS), b = Math.max(a + 1, Math.floor((c + 1) * total / REC_PICOS))
+let m = 0
+for(let i = a; i < b && i < total; i++){ const v = Math.abs(som[i]); if(v > m) m = v }
+picos[c] = Math.round(m / 32768 * 255)
+}
+
+return picos
 
 }
 
@@ -13392,6 +13416,25 @@ recDesenharLista()
 }catch(e){}
 }
 
+/*
+v24.3 — AS GRAVAÇÕES DO OUVIR BPM (fonte "ouvir"). Sem taps; no lugar
+deles, os trechos: { ini (s), bpm ou null }.
+*/
+const recOuvida = g => g.fonte === "ouvir"
+const recTrechosDe = g => Array.isArray(g.trechos) ? g.trechos : []
+
+/* "5 trechos ouvidos · parte 2" ou "12 taps" */
+function recContagem(g){
+if(!recOuvida(g)) return g.taps.length + " taps"
+const n = recTrechosDe(g).length
+return (n ? n + (n === 1 ? " trecho ouvido" : " trechos ouvidos") : "ouvida") + (g.bpm ? "" : ", sem batida clara") + (g.parte ? " · parte " + g.parte : "")
+}
+
+const recMarcasDosTrechos = g => recTrechosDe(g).map((t, i) => ({
+amostra: Math.round(t.ini * g.taxa),
+nome: "Trecho " + (i + 1) + ": " + (t.bpm ? t.bpm.toFixed(1).replace(".", ",") + " BPM" : "sem batida")
+})).filter(m => m.amostra >= 0 && m.amostra < g.dur * g.taxa)
+
 /* ---------- ouvir ---------- */
 
 let recAtual = null         // a gravação aberta no player
@@ -13415,9 +13458,12 @@ recPausadoEm = 0
 recPlayerEl.hidden = false
 const d = new Date(g.data)
 const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" }) + " " + d.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" })
-let sub = g.taps.length + " taps · " + recMinSeg(g.dur)
+let sub = recContagem(g) + " · " + recMinSeg(g.dur)
+if(g.nome) sub += " · " + g.nome
 if(g.musica) sub += " · repertório: " + g.musica.nome + (g.musica.bpm ? " (" + g.musica.bpm + ")" : "")
 recTituloEl.innerHTML = escaparHtml(quando + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : "")) + "<small>" + escaparHtml(sub) + "</small>"
+/* v24.3 — o clique e o ajuste são dos taps: sem taps, somem */
+recCliqueBt.style.display = recAjusteEl.closest(".row").style.display = recOuvida(g) ? "none" : ""
 recDesenharLista()
 recDesenharOnda()
 }
@@ -13563,6 +13609,21 @@ c.globalAlpha = .75
 t.forEach(s =>{ if(s >= 0 && s <= g.dur) c.fillRect(Math.round(x(s)), 0, 1.5, H) })
 c.globalAlpha = 1
 
+/* v24.3 — os trechos do Ouvir BPM: uma linha no começo de cada um, com o BPM se couber */
+if(recOuvida(g)){
+const tr = recTrechosDe(g)
+c.font = "10px Arial"
+c.textAlign = "left"
+tr.forEach((t, i) =>{
+const a = x(t.ini), b = i + 1 < tr.length ? x(tr[i + 1].ini) : W
+c.fillStyle = "rgba(127,184,164,.7)"
+c.fillRect(Math.round(a), 0, 1, H)
+if(b - a < 30) return
+c.fillStyle = t.bpm ? "#7fb8a4" : "#777"
+c.fillText(t.bpm ? String(Math.round(t.bpm)) : "---", a + 4, 11)
+})
+}
+
 /* onde está tocando */
 const p = recPos()
 c.fillStyle = "#fff"
@@ -13658,7 +13719,7 @@ const quando = d.toLocaleDateString("pt-BR", { day:"2-digit", month:"2-digit" })
 const txt = document.createElement("div")
 txt.className = "recItemTexto"
 txt.innerHTML = escaparHtml(quando + " · " + recMinSeg(g.dur) + (g.bpm ? " · " + g.bpm.toFixed(1).replace(".", ",") + " BPM" : ""))
-+ "<small>" + escaparHtml(g.taps.length + " taps" + (g.musica ? " · " + g.musica.nome + (g.musica.descricao ? " — " + g.musica.descricao : "") : "")) + "</small>"
++ "<small>" + escaparHtml(recContagem(g) + (g.nome ? " · " + g.nome : "") + (g.musica ? " · " + g.musica.nome + (g.musica.descricao ? " — " + g.musica.descricao : "") : "")) + "</small>"
 const bt = document.createElement("button")
 bt.innerHTML = "&#9654;"
 bt.title = "Ouvir"
@@ -14391,7 +14452,14 @@ O TOQUE CONTINUA SENDO TAP. Nada muda no metrônomo: os taps contam como
 sempre, e com 3 ou mais numa escuta eles guiam o nível dela. Taps no
 meio da sessão não começam outra. Os taps da calibração não ouvem.
 
-Nada fica gravado: o som de cada escuta é jogado fora depois da conta.
+De fábrica nada fica gravado: o som de cada escuta é jogado fora depois
+da conta.
+
+v24.3 — GRAVAR O ÁUDIO (opção). O som da sessão, sem as pausas, vira uma
+gravação na lista do RecShow: ouve-se, baixa-se o WAV e apaga-se lá. Cada
+trecho é uma marca, com o BPM dele. É salva quando a sessão fecha; a cada
+15 min fecha um arquivo e começa outro ("parte 2"), pra não encher a
+memória do celular. Fica guardada mesmo se nenhuma escuta achar batida.
 */
 
 var OUV_CHAVE = "tapTempoTrainer.ouvirbpm.v1"
@@ -14401,7 +14469,7 @@ var OUV_SESSAO_MAX_MS = 30 * 60000
 var OUV_HOLD_MS = 300              // o mesmo hold da tela (HOLD_TELA_MS)
 
 /* var, e não let: o recDesenhar() do RecShow pergunta por elas antes desta parte rodar */
-var ouvCfg = { ligado:false, tempo:10, continuo:true }
+var ouvCfg = { ligado:false, tempo:10, continuo:true, gravar:false }
 var ouvEscuta = null       // { partes, n, perf0, ini, ate, taps, num }
 var ouvSessao = null       // { data, ini, janelas, pendentes, parando, guia, num }
 var ouvCalculando = false  // uma escuta só: a conta em andamento
@@ -14417,6 +14485,7 @@ function ouvLigado(){ return !!(ouvCfg && ouvCfg.ligado) }
 const painelOuv    = document.getElementById("painelOuvirBpm")
 const ouvChk       = document.getElementById("ouvChk")
 const ouvContChk   = document.getElementById("ouvContinuo")
+const ouvGravarChk = document.getElementById("ouvGravar")   // v24.3
 const ouvTempoEl   = document.getElementById("ouvTempo")
 const ouvStatusEl  = document.getElementById("ouvStatus")
 const ouvPararBt   = document.getElementById("ouvParar")
@@ -14434,6 +14503,7 @@ if(!o || typeof o !== "object") return
 if(typeof o.ligado === "boolean") ouvCfg.ligado = o.ligado
 if(isFinite(o.tempo)) ouvCfg.tempo = Math.max(OUV_TEMPO_MIN, Math.min(OUV_TEMPO_MAX, Math.round(o.tempo)))
 if(typeof o.continuo === "boolean") ouvCfg.continuo = o.continuo
+if(typeof o.gravar === "boolean") ouvCfg.gravar = o.gravar   // v24.3
 }catch(e){}
 }
 
@@ -14512,6 +14582,10 @@ e.n += p.dados.length
 }
 
 function ouvComecarEscuta(ini, num){
+/* v24.3 — o começo da escuta é a marca do trecho na gravação */
+const s = ouvSessao
+if(s && s.grav && s.grav.n > s.grav.taxa * REC_MAX_MS / 1000){ ouvGravCortar(s); ouvGravNova(s) }
+if(s && s.grav) s.grav.marcas.push({ num: num || 1, perf: ini })
 ouvEscuta = { partes: [], n: 0, perf0: 0, ini: ini, ate: ini + ouvCfg.tempo * 1000, taps: [], num: num || 1 }
 /* os 2 s de antes (no contínuo, os 2 s finais da escuta anterior) */
 recPre.forEach(p => ouvAnexar(ouvEscuta, p))
@@ -14534,6 +14608,7 @@ ouvSessao.motivo = ""
 ouvSessao.comecou = agora
 ouvSessao.num++
 ouvAvisoTxt = ""
+ouvGravAntes(ouvSessao)   // v24.3
 ouvComecarEscuta(agora, ouvSessao.num)
 ouvEscuta.taps.push(agora)
 ouvEscuta.abriu = true
@@ -14546,6 +14621,7 @@ if(recEstado !== "armado" || !recCtx){ ouvDesenhar(); return }
 
 ouvEscolhido = false
 ouvSessao = { data: Date.now(), ini: agora, comecou: agora, pausada: false, semTaps: trechos.length === 0 && intervals.length === 0, janelas: [], pendentes: 0, parando: false, guia: null, num: 0, continuo: ouvCfg.continuo }
+if(ouvCfg.gravar){ ouvGravNova(ouvSessao); ouvGravAntes(ouvSessao) }   // v24.3
 ouvComecarEscuta(agora, 1)
 ouvEscuta.taps.push(agora)
 ouvEscuta.abriu = true
@@ -14556,9 +14632,132 @@ ouvDesenhar()
 
 }
 
+/* ---------- gravar o áudio da sessão (v24.3) ---------- */
+
+/*
+A gravação em andamento, s.grav:
+  partes, n   o som, em blocos
+  pedacos     onde cada trecho contínuo de som começa: { perf, amostra }.
+              A pausa não é gravada, então o relógio da página e o tempo
+              da gravação só batem dentro de cada pedaço
+  marcas      { num, perf } de cada escuta; o BPM entra na hora de salvar
+*/
+function ouvGravNova(s){
+s.partesGrav = (s.partesGrav || 0) + 1
+s.grav = { data: Date.now(), taxa: recTaxa, partes: [], n: 0, pedacos: [], marcas: [], fim: -Infinity, parte: s.partesGrav, musica: recMusicaAgora() }
+}
+
+/* os 2 s de antes do toque: ao voltar de uma pausa curta, sem repetir o que já foi gravado */
+function ouvGravAntes(s){
+if(s.grav) recPre.filter(p => p.perf >= s.grav.fim - 20).forEach(p => ouvGravAnexar(s, p))
+}
+
+function ouvGravAnexar(s, p){
+
+let g = s.grav
+if(!g) return
+
+/* outro microfone pode ter outra taxa: um arquivo só tem uma */
+if(g.n && g.taxa !== recTaxa){ ouvGravCortar(s); ouvGravNova(s); g = s.grav }
+if(!g.n) g.taxa = recTaxa
+
+if(!g.pedacos.length || p.perf > g.fim + 150) g.pedacos.push({ perf: p.perf, amostra: g.n })
+
+g.partes.push(p.dados)
+g.n += p.dados.length
+g.fim = p.perf + p.dados.length / g.taxa * 1000
+
+}
+
+/* fecha o arquivo atual; ele é salvo quando as contas dos trechos dele acabarem */
+function ouvGravCortar(s){
+if(!s.grav) return
+if(!s.gravProntas) s.gravProntas = []
+s.gravProntas.push(s.grav)
+s.grav = null
+}
+
+/* o instante da página -> segundos dentro da gravação */
+function ouvGravSegundos(g, perf){
+let k = g.pedacos[0]
+for(const p of g.pedacos) if(p.perf <= perf + 1) k = p
+return k ? Math.max(0, k.amostra / g.taxa + (perf - k.perf) / 1000) : 0
+}
+
+/* salva as que já fecharam e cujos trechos já têm o resultado */
+function ouvGravSalvar(s, nome){
+
+if(!s.gravProntas || s.pendentes) return
+
+const esperam = g => ouvEscuta && g.marcas.some(m => m.num >= ouvEscuta.num)
+const prontas = s.gravProntas.filter(g => !esperam(g))
+s.gravProntas = s.gravProntas.filter(esperam)
+if(!s.gravSalvas) s.gravSalvas = []
+
+prontas.forEach(g =>{
+
+if(g.n < g.taxa * 5) return   // menos de 5 s: um toque sem querer
+
+const som = new Int16Array(g.n)
+let pos = 0
+g.partes.forEach(p =>{ som.set(p, pos); pos += p.length })
+g.partes = []
+
+const trechos = g.marcas.map(m =>{
+const j = s.janelas.find(j => j.num === m.num)
+return j ? { ini: ouvGravSegundos(g, m.perf), bpm: (j.bpm && j.nitidez !== "nada") ? j.bpm : null } : null
+}).filter(Boolean)
+const bons = trechos.filter(t => t.bpm).map(t => t.bpm)
+
+const item = {
+id: g.data + Math.random().toString(36).slice(2, 6),
+data: g.data,
+taxa: g.taxa,
+dur: g.n / g.taxa,
+fonte: "ouvir",
+taps: [],
+trechos: trechos,
+bpm: bons.length ? average(bons) : null,
+parte: s.partesGrav > 1 ? g.parte : 0,
+nome: nome || "",
+musica: g.musica,
+picos: recAcertarSom(som)
+}
+item.wav = recWav(som, g.taxa, recMarcasDosTrechos(item))
+item.tamanho = item.wav.size
+recItens.unshift(item)
+recGuardar(item)
+s.gravSalvas.push(item)
+
+})
+
+if(prontas.length) recDesenharLista()
+
+}
+
+/* "Trocar" com a gravação já salva: o BPM dela e as marcas do WAV acompanham */
+async function ouvGravTrocar(itens, k){
+for(const g of itens || []){
+if(!recItens.includes(g)) continue
+if(g.bpm) g.bpm *= k
+g.trechos.forEach(t =>{ if(t.bpm) t.bpm *= k })
+recDesenharLista()
+if(recAtual === g) recAbrir(g)
+try{
+/* o som é o fim do arquivo */
+const bytes = await g.wav.arrayBuffer()
+const n = Math.round(g.dur * g.taxa)
+g.wav = recWav(new Int16Array(bytes.slice(bytes.byteLength - n * 2)), g.taxa, recMarcasDosTrechos(g))
+g.tamanho = g.wav.size
+if(recItens.includes(g)) recGuardar(g)
+}catch(e){}
+}
+}
+
 /* chamada pelo recReceber() a cada bloco do microfone */
 function ouvReceber(parte){
 if(!ouvEscuta) return
+if(ouvSessao) ouvGravAnexar(ouvSessao, parte)   // v24.3
 ouvAnexar(ouvEscuta, parte)
 ouvVerificar()
 }
@@ -14648,6 +14847,7 @@ ouvAtualizarTrechos()   // v24.1
 ouvResultado = { erro: "Não consegui calcular. Toque de novo." }
 }
 if(!s.continuo) s.parando = true
+if(!s.parando) ouvGravSalvar(s)   // v24.3 — a parte que já fechou
 ouvTalvezSalvar()
 ouvDesenhar()
 })
@@ -14720,6 +14920,9 @@ const boas = s.janelas.filter(j => j.bpm && j.nitidez !== "nada")
 if(!boas.length){
 ouvResultado = s.janelas.length ? Object.assign({}, s.janelas[s.janelas.length - 1], { mostrandoAlt: false }) : ouvResultado
 if(s.continuo) ouvAvisoTxt = "Nenhuma escuta achou batida clara: a sessão não foi salva."
+ouvGravCortar(s)   // v24.3 — o áudio fica, mesmo assim
+ouvGravSalvar(s)
+if(s.gravSalvas && s.gravSalvas.length) ouvAvisoTxt += " O áudio está na lista do RecShow."
 return
 }
 
@@ -14749,6 +14952,12 @@ const digitado = prompt("Nome desta sessão do Ouvir BPM (ex.: nome da música):
 if(digitado) nome = digitado.trim().slice(0, 40)
 }
 
+/* v24.3 */
+ouvGravCortar(s)
+ouvGravSalvar(s, nome)
+const gravadas = s.gravSalvas || []
+const avisoAudio = gravadas.length ? " Áudio na lista do RecShow: " + recMinSeg(gravadas.reduce((t, g) => t + g.dur, 0)) + (gravadas.length > 1 ? " em " + gravadas.length + " partes" : "") + "." : ""
+
 const ints = bpms.map(b => 60000 / b)
 const sessaoSalva = {
 bpm: media,
@@ -14771,8 +14980,8 @@ updateSessionHistory()
 
 /* uma escuta só: o painel fica com o resultado dela (com os taps junto); o contínuo mostra a média */
 if(!s.continuo){
-if(ouvResultado && !ouvResultado.erro) ouvResultado.salva = sessaoSalva
-ouvAvisoTxt = ""
+if(ouvResultado && !ouvResultado.erro){ ouvResultado.salva = sessaoSalva; ouvResultado.gravadas = gravadas }
+ouvAvisoTxt = avisoAudio.trim()
 return
 }
 
@@ -14783,10 +14992,11 @@ relacao: ultima.relacao,
 nitidez: boas.some(j => j.nitidez === "firme") ? "firme" : "incerto",
 taps: null,
 mostrandoAlt: false,
+gravadas: gravadas,   // v24.3
 sessao: { escutas: boas.length, drift: drift, driftSe: driftSe, bpms: bpms, salva: sessaoSalva }
 }
 if(!s.zerou) ouvVisor()   // v24.1 — depois do RESET o visor fica zerado, como com os taps
-ouvAvisoTxt = "Sessão salva: " + boas.length + (boas.length === 1 ? " trecho" : " trechos") + ", " + recNumOuv(media) + " BPM" + (s.motivo && s.motivo !== "RESET" ? " (parou: " + s.motivo + ")" : "") + "."
+ouvAvisoTxt = "Sessão salva: " + boas.length + (boas.length === 1 ? " trecho" : " trechos") + ", " + recNumOuv(media) + " BPM" + (s.motivo && s.motivo !== "RESET" ? " (parou: " + s.motivo + ")" : "") + "." + avisoAudio
 
 }
 
@@ -14832,9 +15042,10 @@ painelOuv.classList.toggle("ligado", on)
 painelOuv.classList.toggle("rodando", !!ouvSessao && ouvSessao.continuo && !ouvSessao.parando)
 ouvChk.checked = on
 ouvContChk.checked = ouvCfg.continuo
+ouvGravarChk.checked = ouvCfg.gravar   // v24.3
 
 if(!on){
-tapButton.classList.remove("ouvir", "ouvirEscutando", "ouvirPronto", "ouvirErro", "ouvirContinuo")
+tapButton.classList.remove("ouvir", "ouvirEscutando", "ouvirPronto", "ouvirErro", "ouvirContinuo", "ouvirGravando")
 ouvResEl.hidden = true
 return
 }
@@ -14843,6 +15054,8 @@ let texto = "BPM", resta = 0, status = "", classe = "", anel = false, numero = f
 const r = ouvResultado
 const s = ouvSessao
 const continuo = !!(s && s.continuo)
+const ultimaEscuta = s ? s.janelas.slice(-1)[0] : null
+const perdeu = !!(ultimaEscuta && (!ultimaEscuta.bpm || ultimaEscuta.nitidez === "nada"))   // v24.3
 const ultimoBom = s ? s.janelas.filter(j => j.bpm && j.nitidez !== "nada").slice(-1)[0] : null
 
 if(ouvEscuta){
@@ -14851,13 +15064,15 @@ anel = true
 resta = falta / ouvCfg.tempo
 const n = ouvEscuta.taps.length - (ouvEscuta.abriu ? 1 : 0)
 if(continuo){
-if(ultimoBom){ texto = String(Math.round(ouvNumeros(r && r.bpm ? r : ultimoBom).bpm)); numero = true }
+if(perdeu) texto = "---"   // v24.3
+else if(ultimoBom){ texto = String(Math.round(ouvNumeros(r && r.bpm ? r : ultimoBom).bpm)); numero = true }
 else texto = "···"
 status = "Contínuo · trecho " + ouvEscuta.num + " · faltam " + Math.ceil(falta) + " s · segure o TAP pra pausar, RESET salva"
 }else{
 texto = String(Math.ceil(falta))
 status = "Ouvindo… faltam " + Math.ceil(falta) + " s"
 }
+if(s && s.grav) status = "● Gravando " + recMinSeg(s.grav.n / s.grav.taxa) + " · " + status   // v24.3
 if(n > 0) status += " · " + n + (n === 1 ? " tap junto" : " taps junto")
 classe = "gravando"
 }else if(ouvCalculando || (s && s.pendentes > 0)){
@@ -14872,7 +15087,8 @@ status = recErroTxt
 classe = "erro"
 }else if(s && s.pausada){
 /* v24.1 */
-if(ultimoBom){ texto = String(Math.round(ultimoBom.bpm)); numero = true }
+if(perdeu) texto = "---"   // v24.3
+else if(ultimoBom){ texto = String(Math.round(ultimoBom.bpm)); numero = true }
 status = "Pausado" + (s.motivo && s.motivo !== "hold" ? " (" + s.motivo + ")" : "") + " · um toque no TAP continua, o RESET fecha e salva"
 }else{
 if(r && !r.erro && r.nitidez !== "nada" && r.bpm){ texto = String(Math.round(ouvNumeros(r).bpm)); numero = true }
@@ -14887,6 +15103,7 @@ tapButton.classList.add("ouvir")
 tapButton.classList.toggle("ouvirEscutando", anel)
 tapButton.classList.toggle("ouvirPronto", numero)
 tapButton.classList.toggle("ouvirContinuo", continuo)
+tapButton.classList.toggle("ouvirGravando", anel && !!(s && s.grav))   // v24.3
 tapButton.classList.toggle("ouvirErro", recEstado === "erro" && !anel)
 recMarcaEl.style.setProperty("--resta", resta.toFixed(3))
 if(recTextoEl.textContent !== texto) recTextoEl.textContent = texto
@@ -14944,8 +15161,10 @@ const ouvFmtVisor = v => v.toFixed(1)
 function ouvVisor(){
 if(!ouvLigado()) return
 const r = ouvResultado
-if(!r || r.erro || !r.bpm || r.nitidez === "nada") return
-const v = ouvNumeros(r)
+if(!r || r.erro) return
+/* v24.3 — a última escuta não achou batida: "---", e não o andamento de antes */
+const semBatida = !r.bpm || r.nitidez === "nada"
+const v = semBatida ? { bpm: null, outro: null } : ouvNumeros(r)
 const naTela = bpmRow.classList.contains("ouvirDuo") || bpmRow.classList.contains("ouvirUm")
 if(!naTela && !ouvVisorAntes){
 ouvVisorAntes = {
@@ -14964,13 +15183,13 @@ bpmRoundEl.title = "Tocar pra escolher este (" + (OUV_NOMES[v.rel] || v.rel) + "
 }else{
 bpmRow.classList.remove("ouvirDuo")
 bpmRow.classList.add("ouvirUm")
-bpmRealEl.innerText = ouvFmtVisor(v.bpm)
+bpmRealEl.innerText = semBatida ? "---" : ouvFmtVisor(v.bpm)
 bpmRoundEl.innerText = ""
 bpmRealEl.title = ""
 bpmRoundEl.title = ""
 }
 /* v24.2 — com dois números, diz o que o da direita é do da esquerda: "metade →", "dobro →", "triplo →" */
-roundedDisplay.innerText = (v.outro && !ouvEscolhido) ? (OUV_VISOR[v.rel] || "ou") + " →" : "ouvido"
+roundedDisplay.innerText = (v.outro && !ouvEscolhido) ? (OUV_VISOR[v.rel] || "ou") + " →" : (semBatida ? "sem batida" : "ouvido")
 }
 
 /* tocar num dos dois números: ele fica branco, vai pro metrônomo, e o nível fica esse */
@@ -15046,6 +15265,21 @@ ouvContChk.blur()
 ouvDesenhar()
 }
 
+/* v24.3 — no meio de uma sessão, vale na hora: ligar começa a gravar dali, desligar fecha o arquivo */
+ouvGravarChk.onchange = ()=>{
+ouvCfg.gravar = ouvGravarChk.checked
+ouvSalvarCfg()
+ouvGravarChk.blur()
+const s = ouvSessao
+if(s && !s.parando){
+if(ouvCfg.gravar && !s.grav){
+ouvGravNova(s)
+if(ouvEscuta) s.grav.marcas.push({ num: ouvEscuta.num, perf: performance.now() })
+}else if(!ouvCfg.gravar) ouvGravCortar(s)
+}
+ouvDesenhar()
+}
+
 ouvTempoEl.onchange = ()=>{
 const v = parseInt(ouvTempoEl.value, 10)
 ouvCfg.tempo = isFinite(v) ? Math.max(OUV_TEMPO_MIN, Math.min(OUV_TEMPO_MAX, v)) : 10
@@ -15087,6 +15321,7 @@ j.alternativa = antes
 j.relacao = OUV_TROCA[j.relacao] || j.relacao
 })
 if(s.guia) s.guia *= k
+ouvGravTrocar(s.gravSalvas, k)   // v24.3 — as partes que já fecharam
 s.troca = (s.troca || 1) * k   // v24.0 — pra conta que ainda está no Worker
 ouvResultado = Object.assign({}, r, { bpm: r.alternativa, alternativa: r.bpm, relacao: OUV_TROCA[r.relacao] || r.relacao, mostrandoAlt: false })
 }else if(((r.sessao && r.sessao.salva) || r.salva) && sessionHistory.includes((r.sessao && r.sessao.salva) || r.salva)){
@@ -15098,6 +15333,7 @@ v.std /= k
 if(typeof v.drift === "number") v.drift *= k
 if(typeof v.driftSe === "number") v.driftSe *= k
 v.trechos.forEach(t =>{ t.bpm *= k; t.sigma *= k })
+ouvGravTrocar(r.gravadas, k)   // v24.3
 saveSessions()
 updateSessionHistory()
 if(r.sessao){
