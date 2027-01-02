@@ -7,7 +7,7 @@ redistribuir ou republicar, no todo ou em parte, sem autorização
 por escrito do autor. Veja o arquivo LICENSE.
 -->
 <!--
-VERSÃO 24.1 — 30/12/2026 23:49 (Brasília)
+VERSÃO 24.2 — 02/01/2027 10:53 (Brasília)
 
 Metrônomo, tap tempo e treino de andamento, num arquivo só (mais o
 manifest, o sw.js e os ícones, pra instalar como app).
@@ -28,7 +28,7 @@ CHANGELOG_TAP_TEMPO_TRAINER_ATUAL.md.
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tap Tempo Trainer v24.1</title>
+<title>Tap Tempo Trainer v24.2</title>
 
 <!--
 v15.3 — ícones e manifest em arquivos, ao lado do index.html.
@@ -3962,7 +3962,7 @@ num painel dentro da página, e não mais por cima da tela inteira.
 </div>
 
 <div id="credits">
-Tap Tempo Trainer • Versão 24.1<br>
+Tap Tempo Trainer • Versão 24.2<br>
 Criado por Saulo Henrique Evangelista Fernandes • 2026
 </div>
 
@@ -14181,8 +14181,10 @@ let alt = null
 {
 const rels = [[2, "dobro"], [0.5, "metade"], [1.5, "3/2"], [2 / 3, "2/3"], [3, "triplo"], [1 / 3, "1/3"]]
 let melhorNota = -Infinity, notaAlt = -Infinity
+/* v24.2 — 3/2 e 2/3 entram com 1 ponto a menos: nas músicas de teste, quando apareciam, só estavam certos em 1 de cada 5 */
+const desconto = nome => (nome === "3/2" || nome === "2/3") ? 1 : 0
 cands.slice(1).forEach(c =>{
-for(const [k, nome] of rels) if(Math.abs(Math.log(c.bpm / eleito / k)) <= Math.log(1.04) && c.som > melhorNota){ melhorNota = c.som; notaAlt = c.nota; alt = [k, nome] }
+for(const [k, nome] of rels) if(Math.abs(Math.log(c.bpm / eleito / k)) <= Math.log(1.04) && c.som - desconto(nome) > melhorNota){ melhorNota = c.som - desconto(nome); notaAlt = c.nota; alt = [k, nome] }
 })
 if(alt && notaAlt < cands[0].nota - 5) alt = null
 }
@@ -14812,6 +14814,7 @@ if(ouvHoldTimer !== null){ clearTimeout(ouvHoldTimer); ouvHoldTimer = null }
 /* ---------- a tela ---------- */
 
 const OUV_NOMES = { dobro:"o dobro", metade:"a metade", "3/2":"3/2", "2/3":"2/3", triplo:"o triplo", "1/3":"um terço" }
+const OUV_VISOR = { dobro:"dobro", metade:"metade", "3/2":"3/2", "2/3":"2/3", triplo:"triplo", "1/3":"1/3" }   // v24.2
 const OUV_TROCA = { dobro:"metade", metade:"dobro", "3/2":"2/3", "2/3":"3/2", triplo:"1/3", "1/3":"triplo" }
 
 /* o número mostrado e o outro, conforme o botão de trocar */
@@ -14966,7 +14969,8 @@ bpmRoundEl.innerText = ""
 bpmRealEl.title = ""
 bpmRoundEl.title = ""
 }
-roundedDisplay.innerText = "ouvido"   // v23.3: "ouvido · toque no certo" era comprido e cobria o número da direita
+/* v24.2 — com dois números, diz o que o da direita é do da esquerda: "metade →", "dobro →", "triplo →" */
+roundedDisplay.innerText = (v.outro && !ouvEscolhido) ? (OUV_VISOR[v.rel] || "ou") + " →" : "ouvido"
 }
 
 /* tocar num dos dois números: ele fica branco, vai pro metrônomo, e o nível fica esse */
